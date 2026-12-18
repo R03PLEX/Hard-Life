@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hard Life</title>
+    <link rel="stylesheet" href="slot.css">
+    <link rel="stylesheet" href="chess.css">
+</head>
+<body>
+
+    <!-- Tombol Guest Mode di Pojok Kanan Atas Halaman Login -->
+    <button type="button" id="guestModeTopBtn" class="guest-top-btn" data-i18n="guest_mode_btn">👤 Guest Mode</button>
+
+    <!-- Layar Login / Sign Up -->
+    <div id="loginOverlay" class="modal-overlay active" style="z-index:900;">
+        <div class="modal-box login-box">
+            <div class="login-lang-bar">
+                <button type="button" class="login-lang-btn active" data-lang="id">🇮🇩 ID</button>
+                <button type="button" class="login-lang-btn" data-lang="en">🇬🇧 EN</button>
+            </div>
+            <div class="login-icon">🏡🎰</div>
+            <h2 id="authHeading" data-i18n="auth_login_heading">Masuk Akun Pemain</h2>
+
+            <div class="auth-mode-tabs">
+                <button type="button" id="tabLoginBtn" class="auth-tab active" data-i18n="auth_tab_login">Login</button>
+                <button type="button" id="tabSignupBtn" class="auth-tab" data-i18n="auth_tab_signup">Sign Up</button>
+            </div>
+
+            <input type="text" id="authUsername" class="dw-input" data-i18n-placeholder="auth_user_ph" placeholder="Nama akun...">
+            <input type="password" id="authPassword" class="dw-input" style="margin-top:8px;" data-i18n-placeholder="auth_pass_ph" placeholder="Password...">
+
+            <div id="loginActionGroup" class="choice-buttons" style="margin-top:12px;">
+                <button type="button" id="loginLoadBtn" class="action-btn" data-i18n="auth_login_btn" disabled>Masuk & Muat Progres</button>
+            </div>
+
+            <div id="signupActionGroup" class="choice-buttons hidden" style="margin-top:12px;">
+                <button type="button" id="signupSubmitBtn" class="action-btn" data-i18n="auth_signup_btn">Daftar Akun Baru</button>
+            </div>
+
+            <p id="loginStatus" class="short-note" style="margin-top:10px;"></p>
+        </div>
+    </div>
+
+    <!-- Modal Pengaturan (Settings) -->
+    <div id="settingsModal" class="modal-overlay" style="z-index:860;">
+        <div class="modal-box settings-box">
+            <div class="modal-header">
+                <h2 data-i18n="settings_title">⚙️ Pengaturan</h2>
+                <button type="button" id="closeSettingsBtn" class="close-btn">✖</button>
+            </div>
+
+            <div class="settings-section">
+                <h3 data-i18n="settings_audio_section">🎵 Audio & Musik</h3>
+                <div class="settings-row">
+                    <span data-i18n="settings_music_toggle">Musik & Efek Suara</span>
+                    <button type="button" id="settingsMuteBtn" class="secondary-action-btn">Aktif</button>
+                </div>
+                <div class="settings-row">
+                    <label for="settingsVolumeSlider"><span data-i18n="settings_volume_label">Volume Musik</span> (<strong id="settingsVolumeVal">50%</strong>)</label>
+                    <input type="range" id="settingsVolumeSlider" class="volume-slider" min="0" max="100" step="1" value="50">
+                </div>
+                <div class="settings-row">
+                    <label for="settingsSfxSlider"><span data-i18n="settings_sfx_volume_label">Volume Efek Suara (SFX)</span> (<strong id="settingsSfxVal">50%</strong>)</label>
+                    <input type="range" id="settingsSfxSlider" class="volume-slider" min="0" max="100" step="1" value="50">
+                </div>
+                <div class="settings-audio-loader">
+                    <span class="settings-sub-lbl" data-i18n="settings_audio_files">📂 Tambah Musik Sendiri</span>
+                    <p class="short-note" data-i18n="settings_audio_files_hint">Tambahkan musikmu sendiri</p>
+                    <input type="file" id="customAudioInput" accept="audio/*" multiple class="sr-only">
+                    <button type="button" id="customAudioPickBtn" class="custom-upload-btn" data-i18n="settings_audio_pick_btn">➕ Pilih File Audio (.mp3 / .wav / .ogg)</button>
+                    <div class="settings-row playlist-toggle-row">
+                        <span data-i18n="settings_custom_playlist_toggle">Putar Playlist Sendiri (Musik Utama, Lawan Debt Collector &amp; Catur)</span>
+                        <button type="button" id="customPlaylistToggleBtn" class="toggle-pill-btn">OFF</button>
+                    </div>
+                    <div id="customPlaylistControls" class="playlist-player-box">
+                        <div class="playlist-now-row">
+                            <span id="customPlaylistNowPlaying" class="playlist-now-title">-</span>
+                            <span id="customAudioStatus" class="playlist-count-pill"></span>
+                        </div>
+                        <div class="playlist-btn-row">
+                            <button type="button" id="customPrevBtn" class="pl-ctrl-btn" title="Previous">⏮️</button>
+                            <button type="button" id="customPlayPauseBtn" class="pl-ctrl-btn pl-main-ctrl" data-i18n="settings_playlist_pause">⏸️ Jeda</button>
+                            <button type="button" id="customNextBtn" class="pl-ctrl-btn" title="Next">⏭️</button>
+                            <button type="button" id="customClearPlaylistBtn" class="pl-ctrl-btn pl-clear-btn" data-i18n="settings_playlist_clear">🗑️ Hapus Semua</button>
+                        </div>
+                        <div id="customPlaylistList" class="playlist-tracks-list"></div>
+                    </div>
+                </div>
+
+                <div class="settings-audio-loader">
+                    <span class="settings-sub-lbl" data-i18n="settings_ending_section">🎬 Lagu Ending Sendiri</span>
+                    <p class="short-note" data-i18n="settings_ending_hint">Ganti lagu bawaan Good / Bad / Debt Ending dengan lagumu, lalu atur dari detik berapa sampai detik berapa lagu itu diputar.</p>
+                    <input type="file" id="endingSongFileInput" accept="audio/*" class="sr-only">
+                    <div id="endingSongsBox" class="ending-songs-box"></div>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h3 data-i18n="settings_lang_section">🌐 Bahasa / Language</h3>
+                <div class="settings-lang-group">
+                    <button type="button" id="appLangIdBtn" class="lang-switch-pill active">🇮🇩 Bahasa Indonesia</button>
+                    <button type="button" id="appLangEnBtn" class="lang-switch-pill">🇬🇧 English</button>
+                </div>
+            </div>
+
+            <div class="settings-section">
+                <h3 data-i18n="settings_account_section">👤 Akun & Sesi</h3>
+                <div class="settings-row">
+                    <span data-i18n="settings_account_user">Akun aktif</span>
+                    <strong id="settingsAccountName">-</strong>
+                </div>
+                <div class="settings-row">
+                    <span data-i18n="settings_account_time">Total waktu bermain</span>
+                    <strong id="settingsPlayTime">00:00:00</strong>
+                </div>
+                <button type="button" id="logoutBtn" class="logout-full-btn" data-i18n="settings_logout_btn">🚪 Logout dari Akun</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Admin Panel (Akses via kode J1K0LPPA8920S) -->
+    <div id="adminModal" class="modal-overlay" style="z-index:870;">
+        <div class="modal-box admin-box">
+            <div class="modal-header admin-header">
+                <div class="admin-title-wrap">
+                    <h2 data-i18n="admin_title">🛡️ Admin Panel</h2>
+                    <span class="admin-subtitle-pill" data-i18n="admin_subtitle">Pusat Kontrol &amp; Pengujian</span>
+                </div>
+                <button type="button" id="closeAdminBtn" class="close-btn">✖</button>
+            </div>
+
+            <div class="admin-grid-layout">
+                <section class="admin-card">
+                    <div class="admin-card-head">
+                        <h3 data-i18n="admin_luck_sec">🍀 Pengatur Keberuntungan (Luck Multiplier)</h3>
+                        <span id="adminLuckVal" class="admin-luck-badge">1.00x (Normal)</span>
+                    </div>
+                    <input type="range" id="adminLuckSlider" class="admin-range-slider" min="0" max="10" step="0.25" value="1">
+                </section>
+
+                <section class="admin-card">
+                    <h3 data-i18n="admin_endings_sec">🎬 Preview Ending</h3>
+                    <div class="admin-btn-grid three-col">
+                        <button type="button" id="adminPrevGoodBtn" class="admin-btn admin-btn-good" data-i18n="admin_endings_good">🌅 Good Ending</button>
+                        <button type="button" id="adminPrevBadBtn" class="admin-btn admin-btn-bad" data-i18n="admin_endings_bad">🪦 Bad Ending</button>
+                        <button type="button" id="adminPrevDebtBtn" class="admin-btn admin-btn-debt" data-i18n="admin_endings_debt">⛓️ Debt Ending</button>
+                    </div>
+                </section>
+
+                <section class="admin-card">
+                    <h3 data-i18n="admin_family_sec">👨‍👩‍👧‍👦 Kontrol Keluarga &amp; Hewan</h3>
+                    <select id="adminMemberSelect" class="admin-select"></select>
+                    <div class="admin-btn-grid two-col" style="margin-top:8px;">
+                        <button type="button" id="adminKillMemberBtn" class="admin-btn admin-btn-danger" data-i18n="admin_kill_btn">💀 Buat Meninggal</button>
+                        <button type="button" id="adminReviveMemberBtn" class="admin-btn admin-btn-success" data-i18n="admin_revive_btn">💖 Hidupkan Kembali</button>
+                    </div>
+                    <div class="admin-pair-row" style="margin-top:8px;">
+                        <select id="adminDisabilitySelect" class="admin-select"></select>
+                        <button type="button" id="adminGiveDisabilityBtn" class="admin-btn admin-btn-warn" data-i18n="admin_disab_btn">🦿 Beri Cacat</button>
+                    </div>
+                    <div class="admin-pair-row" style="margin-top:8px;">
+                        <select id="adminIllnessSelect" class="admin-select"></select>
+                        <button type="button" id="adminGiveIllnessBtn" class="admin-btn admin-btn-warn" data-i18n="admin_ill_btn">🤒 Beri Sakit</button>
+                    </div>
+                </section>
+
+                <section class="admin-card">
+                    <h3 data-i18n="admin_economy_sec">💰 Ekonomi, Badge &amp; Alat</h3>
+                    <div class="admin-btn-grid two-col">
+                        <button type="button" id="adminUnlockAllBadgesBtn" class="admin-btn" data-i18n="admin_unlock_badges">🏅 Buka Semua Badge</button>
+                        <button type="button" id="adminToggleSeeBadgesBtn" class="admin-btn">👁️ Lihat Info Badge: OFF</button>
+                        <button type="button" id="adminInfMoneyBtn" class="admin-btn">💰 Uang Unlimited ($∞): OFF</button>
+                        <button type="button" id="adminInfDebtBtn" class="admin-btn">💀 Minus Unlimited (-$∞): OFF</button>
+                        <button type="button" id="adminOpenDarkWebBtn" class="admin-btn admin-btn-purple">🕶️ Tombol Dark-Web di Menu: OFF</button>
+                        <button type="button" id="adminToggleNoDebtBtn" class="admin-btn">🛡️ Imun Debt Collector: OFF</button>
+                        <button type="button" id="adminToggleContinueBtn" class="admin-btn">♾️ Lanjut Setelah Semua Meninggal: OFF</button>
+                        <button type="button" id="adminToggleNoScenesBtn" class="admin-btn">🎞️ Tanpa Adegan: OFF</button>
+                    </div>
+                    <button type="button" id="adminShowCodesBtn" class="admin-btn admin-btn-codes" style="margin-top:8px;width:100%;" data-i18n="admin_codes_btn">🔑 Lihat Kode Rahasia</button>
+                    <div id="adminSecretCodesPanel" class="admin-codes-panel hidden">
+                        <div class="admin-codes-header" data-i18n="admin_codes_title">🗝️ Semua Kode Rahasia yang Tersedia</div>
+                        <div id="adminSecretCodesList" class="admin-codes-list"></div>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail Badge -->
+    <div id="badgeDetailModal" class="modal-overlay" style="z-index:840;">
+        <div class="modal-box badge-detail-box">
+            <div class="modal-header">
+                <h2 id="badgeDetailTitle">🏅 Badge</h2>
+                <button type="button" id="closeBadgeDetailBtn" class="close-btn">✖</button>
+            </div>
+            <div id="badgeDetailStatus" class="badge-detail-status">✅ Terbuka</div>
+            <div class="badge-detail-card">
+                <h4 data-i18n="badge_detail_story_lbl">📖 Apa yang Terjadi</h4>
+                <p id="badgeDetailStory">-</p>
+            </div>
+            <div class="badge-detail-card">
+                <h4 data-i18n="badge_detail_howto_lbl">🎯 Cara Mendapatkan</h4>
+                <p id="badgeDetailHowTo">-</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Catur EXTRAMINIGAME -->
+    <div id="chessModal" class="modal-overlay" style="z-index:820;">
+        <div class="modal-box chess-box">
+            <div class="modal-header">
+                <h2>♟️ EXTRAMINIGAME <span class="chess-sub" data-i18n="chess_sub">Catur vs Bot</span></h2>
+                <button id="closeChessBtn" class="close-btn" aria-label="Tutup catur">✖</button>
+            </div>
+
+            <div id="chessStatusPill" class="chess-status">
+                <span class="status-dot"></span>
+                <span id="chessTurnInfo">Giliran kamu (Putih). Pilih bidak.</span>
+            </div>
+
+            <div class="chess-player-row">
+                <span class="chess-player-name"><span id="chessBotAvatar" class="chess-avatar black">🎩</span> <span id="chessBotName">Fico Sosenzo</span></span>
+                <span id="chessBotCaptured" class="chess-captured"></span>
+            </div>
+
+            <div class="chess-board-wrap">
+                <div id="chessBoard" class="chess-board"></div>
+
+                <div id="chessPromoOverlay" class="chess-overlay hidden">
+                    <div class="promo-panel">
+                        <strong data-i18n="chess_promo_title">Promosi pion</strong>
+                        <p data-i18n="chess_promo_sub">Pilih bidak pengganti:</p>
+                        <div id="chessPromoChoices" class="promo-choices"></div>
+                    </div>
+                </div>
+
+                <div id="chessResultOverlay" class="chess-overlay hidden" data-kind="draw">
+                    <div class="result-panel">
+                        <div id="chessResultTitle" class="result-title">SKAKMAT</div>
+                        <p id="chessResultText"></p>
+                        <button id="chessResultAgainBtn" type="button" class="action-btn" data-i18n="chess_again">🔄 Main lagi</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chess-player-row">
+                <span class="chess-player-name"><span class="chess-avatar white">🧔🏻</span> <span data-i18n="chess_you">Kamu (Putih)</span></span>
+                <span id="chessPlayerCaptured" class="chess-captured"></span>
+            </div>
+
+            <div id="chessMoveList" class="chess-moves" aria-label="Riwayat langkah"></div>
+
+            <div class="chess-controls">
+                <div class="level-switch" role="group" aria-label="Pilih lawan bot">
+                    <button type="button" id="chessLevelEasy" class="level-btn" data-lv="easy">Achilles</button>
+                    <button type="button" id="chessLevelNormal" class="level-btn active" data-lv="normal">Fico</button>
+                    <button type="button" id="chessLevelHard" class="level-btn" data-lv="hard">Lorenzo</button>
+                    <button type="button" id="chessLevelExtreme" class="level-btn" data-lv="extreme">Vincent</button>
+                    <button type="button" id="chessLevelOpti" class="level-btn opti-lv-btn" data-lv="optimus" data-i18n="chess_opti_btn">⚡ Optimus</button>
+                </div>
+                <div class="chess-actions">
+                    <button id="chessUndoBtn" type="button" class="secondary-action-btn" data-i18n="chess_undo" disabled>↩ Batalkan</button>
+                    <button id="resetChessBtn" type="button" class="secondary-action-btn" data-i18n="chess_reset">🔄 Ulangi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Rahasia EXTRAMINIGAME: Optimus Leonathan -->
+    <div id="optiChessModal" class="modal-overlay" style="z-index:830;">
+        <div class="modal-box chess-box optichess-box">
+            <div class="modal-header">
+                <h2>⚡ EXTRAMINIGAME <span class="optichess-badge" data-i18n="optichess_badge">RAHASIA</span></h2>
+                <button id="closeOptiChessBtn" class="close-btn" aria-label="Tutup catur rahasia">✖</button>
+            </div>
+
+            <div class="opti-telemetry">
+                <div class="opti-telemetry-row">
+                    <span><span data-i18n="optichess_eval_lbl">Evaluasi:</span> <strong id="optiEvalText">0.00</strong></span>
+                    <span><span data-i18n="optichess_depth_lbl">Kedalaman:</span> <strong id="optiDepthText">-</strong></span>
+                    <span><span data-i18n="optichess_nodes_lbl">Simpul:</span> <strong id="optiNodesText">0</strong></span>
+                </div>
+                <div class="opti-eval-bar"><div id="optiEvalBarFill" class="opti-eval-fill"></div></div>
+            </div>
+
+            <div id="optiChessStatusPill" class="chess-status">
+                <span class="status-dot"></span>
+                <span id="optiChessTurnInfo">Giliran kamu (Putih). Pilih bidak.</span>
+            </div>
+
+            <div class="chess-player-row">
+                <span class="chess-player-name"><span id="optiChessBotAvatar" class="chess-avatar black">⚡</span> <span id="optiChessBotName">Optimus Leonathan</span></span>
+                <span id="optiChessBotCaptured" class="chess-captured"></span>
+            </div>
+
+            <div class="chess-board-wrap">
+                <div id="optiChessBoard" class="chess-board"></div>
+
+                <div id="optiChessPromoOverlay" class="chess-overlay hidden">
+                    <div class="promo-panel">
+                        <strong data-i18n="chess_promo_title">Promosi pion</strong>
+                        <p data-i18n="chess_promo_sub">Pilih bidak pengganti:</p>
+                        <div id="optiChessPromoChoices" class="promo-choices"></div>
+                    </div>
+                </div>
+
+                <div id="optiChessResultOverlay" class="chess-overlay hidden" data-kind="draw">
+                    <div class="result-panel">
+                        <div id="optiChessResultTitle" class="result-title">SKAKMAT</div>
+                        <p id="optiChessResultText"></p>
+                        <button id="optiChessResultAgainBtn" type="button" class="action-btn" data-i18n="chess_again">🔄 Main lagi</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="chess-player-row">
+                <span class="chess-player-name"><span class="chess-avatar white">🧔🏻</span> <span data-i18n="chess_you">Kamu (Putih)</span></span>
+                <span id="optiChessPlayerCaptured" class="chess-captured"></span>
+            </div>
+
+            <div id="optiChessMoveList" class="chess-moves" aria-label="Riwayat langkah"></div>
+
+            <div class="chess-controls">
+                <button type="button" id="optiBackToBotsBtn" class="secondary-action-btn" data-i18n="chess_back_bots">♟️ Lawan Lain</button>
+                <div class="chess-actions">
+                    <button id="optiChessUndoBtn" type="button" class="secondary-action-btn" data-i18n="chess_undo" disabled>↩ Batalkan</button>
+                    <button id="optiResetChessBtn" type="button" class="secondary-action-btn" data-i18n="chess_reset">🔄 Ulangi</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Ringkas (Hanya info status, tidak pernah melebar ke 2 baris) -->
+    <header class="app-header">
+        <div id="sirenBar" class="siren-bar hidden" aria-hidden="true">
+            <div class="siren-light left-siren"></div>
+            <div class="siren-text" data-i18n="siren_text">🚨 DARURAT DEPRESI 🚨</div>
+            <div class="siren-light right-siren"></div>
+        </div>
+        <div class="top-hud">
+            <div class="hud-group hud-stats">
+                <div class="date-box">👤 <span id="hudUser">-</span></div>
+                <div id="guestWarnPill" class="guest-warn-pill hidden" data-i18n="guest_warn_pill">⚠️ Akun Guest — Progres tidak disimpan</div>
+                <div class="date-box" id="hudPlayTimeBox" title="Waktu bermain di dunia nyata">⏱️ <span id="hudPlayTime">00:00:00</span></div>
+                <div class="date-box">📅 <span id="globalDate">01 Jan 2026</span></div>
+                <div class="balance-box">💰 <span id="globalBalance">$50</span></div>
+                <button type="button" id="openPatchBtn" class="patch-btn" title="Patch Notes"><span data-i18n="patch_btn">📝 Patch</span></button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Dock Tombol Aksi di Samping Kanan (Hanya Ikon/Logo Tanpa Teks agar Rapi) -->
+    <aside id="sideActionDock" class="side-action-dock" aria-label="Menu Aksi">
+        <button id="musicToggleBtn" type="button" class="dock-icon-btn music-dock" title="Musik">
+            <span id="musicIcon">🎵</span>
+            <span id="musicTitle" class="sr-only">Musik</span>
+        </button>
+        <button id="toggleFamilyBtn" type="button" class="dock-icon-btn family-dock" title="Keluarga">
+            <span>👨‍👩‍👧‍👦</span>
+            <span id="familyAlertBadge" class="badge hidden">!</span>
+        </button>
+        <button id="openPetShopBtn" type="button" class="dock-icon-btn pet-dock" title="Adopsi Hewan">
+            <span>🐾</span>
+        </button>
+        <button id="endRunBtn" type="button" class="dock-icon-btn endrun-dock hidden" title="End Run">
+            <span>🥀</span>
+        </button>
+        <button id="toggleDarkWebBtn" type="button" class="dock-icon-btn darkweb-dock hidden" title="Dark-Web">
+            <span>🕶️</span>
+        </button>
+        <button id="openAdminBtn" type="button" class="dock-icon-btn admin-dock hidden" title="Admin Panel">
+            <span>🛡️</span>
+        </button>
+        <button id="openSettingsBtn" type="button" class="dock-icon-btn settings-dock" title="Pengaturan">
+            <span>⚙️</span>
+        </button>
+    </aside>
+
+    <!-- Panel Badge Samping Kiri -->
+    <aside id="badgeSidebar" class="badge-sidebar">
+        <button id="toggleBadgeBtn" class="badge-drawer-tab">🏆 <span id="badgeCountText">0/24</span></button>
+        <div class="badge-drawer-content">
+            <h3 data-i18n="badges_heading">🏆 Pencapaian</h3>
+            <div id="badgeList" class="badge-list"></div>
+        </div>
+    </aside>
+
+    <!-- Toast Stack (Badge, Sakit, Meninggal) -->
+    <div id="toastContainer" class="toast-container"></div>
+
+    <!-- Pop-Up Bossfight Debt Collector -->
+    <div id="debtModal" class="modal-overlay sub-modal">
+        <div class="modal-box debt-box">
+            <div class="modal-header">
+                <div>
+                    <h2 id="debtTitle">🥊 Debt Collector</h2>
+                    <span id="debtMutationTag" class="mutation-tag">Mutasi: Normal</span>
+                </div>
+                <span id="debtMinusLabel" class="role-tag" style="background:#ff5252;color:#fff;">-$0</span>
+            </div>
+
+            <div class="boss-arena">
+                <div class="fighter-col">
+                    <div id="playerFighterSprite" class="fighter-sprite">🧔🏻</div>
+                    <div id="playerStatusDots" class="status-dots"></div>
+                    <div class="progress-bar" style="height:10px;">
+                        <div id="playerHpBar" class="progress-fill health" style="width:100%;"></div>
+                    </div>
+                    <small id="playerHpText">HP Ayah: 100/100</small>
+                </div>
+                <div class="vs-badge">VS</div>
+                <div class="fighter-col">
+                    <div id="debtMonsterAvatar" class="fighter-sprite">🧔🏽‍♂️</div>
+                    <div id="enemyPowerHint" class="status-dots">Kekuatan: Pukulan</div>
+                    <div class="progress-bar" style="height:10px;">
+                        <div id="debtHpBar" class="progress-fill" style="width:100%;background:#ff1744;"></div>
+                    </div>
+                    <small id="debtHpText">HP Musuh: 100/100</small>
+                </div>
+            </div>
+
+            <div class="choice-buttons" style="margin-top:14px;">
+                <button id="debtPunchBtn" class="action-btn" data-i18n="debt_punch">👊 Serang</button>
+                <button id="debtGuardBtn" class="secondary-action-btn" data-i18n="debt_guard">🛡️ Tahan & Pulih</button>
+            </div>
+            <p id="debtStatusMsg" class="short-note" style="margin-top:8px;"></p>
+        </div>
+    </div>
+
+    <!-- Modal Dark-Web -->
+    <div id="darkWebModal" class="modal-overlay darkweb-overlay">
+        <div class="modal-box darkweb-box">
+            <div class="modal-header darkweb-header">
+                <h2 data-i18n="dw_title">🕶️ DARK-WEB</h2>
+                <button id="closeDarkWebBtn" class="close-btn">✖</button>
+            </div>
+            <div class="darkweb-layout">
+                <div class="dw-form-panel">
+                    <label for="dwTargetSelect" data-i18n="dw_target">Target:</label>
+                    <select id="dwTargetSelect" class="dw-input"></select>
+                    <div id="dwMarketRef" class="dw-ref-box">-</div>
+
+                    <label for="dwPriceInput" data-i18n="dw_price">Harga ($):</label>
+                    <input type="number" id="dwPriceInput" class="dw-input" min="1" data-i18n-placeholder="dw_price_ph" placeholder="Harga...">
+
+                    <div class="lang-switch-row">
+                        <span class="lang-label" data-i18n="dw_lang">Bahasa:</span>
+                        <div class="lang-buttons">
+                            <button type="button" id="langIdBtn" class="lang-btn active">🇮🇩 ID</button>
+                            <button type="button" id="langEnBtn" class="lang-btn">🇬🇧 EN</button>
+                        </div>
+                    </div>
+
+                    <textarea id="dwPitchInput" class="dw-textarea" rows="2" data-i18n-placeholder="dw_pitch_ph" placeholder="Tulis kalimat penawaran..."></textarea>
+                    <button id="dwSubmitOfferBtn" class="dw-submit-btn" data-i18n="dw_submit">Kirim Tawaran</button>
+                </div>
+
+                <div class="dw-chat-panel">
+                    <div id="dwLogBox" class="dw-log-box">
+                        <div class="dw-msg system" data-i18n="dw_init_msg">Ajukan penawaran harga dengan jelas dan sesuai kisaran pasar.</div>
+                    </div>
+                    <div id="dwCounterActions" class="dw-counter-actions hidden">
+                        <button id="dwAcceptCounterBtn" class="dw-accept-btn" data-i18n="dw_accept">Terima</button>
+                        <button id="dwRejectCounterBtn" class="dw-reject-btn" data-i18n="dw_reject">Tolak</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Keluarga -->
+    <div id="familyModal" class="modal-overlay">
+        <div class="modal-box family-wide-box">
+            <div class="modal-header">
+                <h2 data-i18n="family_title">🏡 Keluarga</h2>
+                <div class="header-actions-inline">
+                    <button id="toggleFamilyAssetsBtn" class="secondary-action-btn" data-i18n="family_assets_btn">🏠 Aset</button>
+                    <button id="closeFamilyModalBtn" class="close-btn">✖</button>
+                </div>
+            </div>
+
+            <div id="familyAssetsPanel" class="family-assets-panel hidden">
+                <div id="familyAssetsContent" class="family-assets-grid"></div>
+            </div>
+
+            <div id="familyGrid" class="family-grid"></div>
+        </div>
+    </div>
+
+    <!-- Modal Adopsi Hewan Baru -->
+    <div id="petShopModal" class="modal-overlay">
+        <div class="modal-box pet-adopt-only-box">
+            <div class="modal-header">
+                <h2><span data-i18n="pet_shop_title">🐾 Adopsi Hewan</span> (<span id="petBalanceDisplay">$50</span>)</h2>
+                <button id="closePetShopBtn" class="close-btn">✖</button>
+            </div>
+            <div id="petAdoptGrid" class="gift-catalog-grid"></div>
+        </div>
+    </div>
+
+    <!-- Pop-Up Detail Karakter -->
+    <div id="charDetailModal" class="modal-overlay sub-modal">
+        <div class="modal-box char-detail-box">
+            <div class="modal-header">
+                <div class="char-title-group">
+                    <span id="detailAvatar" class="detail-avatar">👩🏻‍🍳</span>
+                    <div>
+                        <h2 id="detailName">Nama</h2>
+                        <span id="detailRole" class="role-tag">Peran</span>
+                    </div>
+                </div>
+                <button id="closeCharDetailBtn" class="close-btn">✖</button>
+            </div>
+
+            <div id="renameMemberBox" class="rename-box">
+                <input type="text" id="renameMemberInput" class="rename-input" placeholder="Ganti nama (1x saja)...">
+                <button id="renameMemberBtn" class="secondary-action-btn">Ganti Nama</button>
+            </div>
+
+            <div class="char-bio-grid">
+                <div class="bio-card"><strong data-i18n="char_trait_lbl">Sifat:</strong> <span id="detailTrait">-</span></div>
+                <div class="bio-card"><strong data-i18n="char_hobby_lbl">Hobi:</strong> <span id="detailHobby">-</span></div>
+                <div class="bio-card like-card"><strong data-i18n="char_likes_lbl">Suka:</strong> <span id="detailLikes">-</span></div>
+                <div class="bio-card dislike-card"><strong data-i18n="char_dislikes_lbl">Tidak Suka:</strong> <span id="detailDislikes">-</span></div>
+            </div>
+
+            <div id="detailDeathReasonBox" class="medical-alert hidden"></div>
+            <div id="detailDisabilitiesBox" class="disability-box hidden"></div>
+            <div id="detailDepressionBox" class="depression-box hidden"></div>
+            <div id="detailMedicalAlert" class="medical-alert hidden"></div>
+
+            <div class="detail-stats">
+                <div class="stat-row">
+                    <span><span data-i18n="char_fun_lbl">😊 Senang</span> (<strong id="detailEmotionText">-</strong>)</span>
+                    <div class="progress-bar"><div id="detailFunBar" class="progress-fill fun"></div></div>
+                    <span id="detailFunVal">0%</span>
+                </div>
+                <div class="stat-row" id="detailBoredomRow">
+                    <span data-i18n="char_bored_lbl">😐 Bosan</span>
+                    <div class="progress-bar"><div id="detailBoredomBar" class="progress-fill boredom"></div></div>
+                    <span id="detailBoredomVal">0%</span>
+                </div>
+                <div class="stat-row">
+                    <span data-i18n="char_health_lbl">❤️‍🩹 Sehat</span>
+                    <div class="progress-bar"><div id="detailHealthBar" class="progress-fill health"></div></div>
+                    <span id="detailHealthVal">0%</span>
+                </div>
+                <div class="stat-row" id="detailLoveRow">
+                    <span data-i18n="char_love_lbl">🥰 Sayang</span>
+                    <div class="progress-bar"><div id="detailLoveBar" class="progress-fill love"></div></div>
+                    <span id="detailLoveVal">0%</span>
+                </div>
+            </div>
+
+            <div id="charReactionBox" class="reaction-box">"..."</div>
+
+            <div class="char-owned-section">
+                <div id="charOwnedList" class="owned-tags"></div>
+            </div>
+
+            <!-- Toko Manusia -->
+            <div id="humanShopSection" class="char-shop-section">
+                <div class="shop-filter-bar">
+                    <div class="shop-title-row">
+                        <h3><span data-i18n="char_shop_human">🛍️ Toko Keluarga</span> (<span id="modalBalanceDisplay">$50</span>)</h3>
+                        <span id="humanShopResetTimer" class="shop-reset-pill">⏳ 05:00</span>
+                    </div>
+                    <div class="filter-tabs">
+                        <button class="filter-btn active" data-cat="all" data-i18n="filter_all">Semua</button>
+                        <button class="filter-btn" data-cat="obat" data-i18n="filter_med">💊 Obat</button>
+                        <button class="filter-btn" data-cat="mainan" data-i18n="filter_toy">🧸 Mainan</button>
+                        <button class="filter-btn" data-cat="elektronik" data-i18n="filter_tech">📱 Gadget</button>
+                        <button class="filter-btn" data-cat="hobi" data-i18n="filter_hobby">🎨 Hobi</button>
+                        <button class="filter-btn" data-cat="rumah" data-i18n="filter_house">🏠 Aset</button>
+                    </div>
+                </div>
+                <div id="charGiftCatalog" class="gift-catalog-grid"></div>
+            </div>
+
+            <!-- Toko Khusus Kebutuhan Hewan -->
+            <div id="animalShopSection" class="char-shop-section hidden">
+                <div class="shop-filter-bar">
+                    <div class="shop-title-row">
+                        <h3><span data-i18n="char_shop_animal">🐾 Toko Kebutuhan Hewan</span> (<span id="animalShopBalanceDisplay">$50</span>)</h3>
+                        <span id="animalShopResetTimer" class="shop-reset-pill">⏳ 05:00</span>
+                    </div>
+                </div>
+                <div id="animalGiftCatalog" class="gift-catalog-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panggung Animasi Sinematik + Tombol Skip di Sampingnya -->
+    <div id="dramaModal" class="modal-overlay drama-overlay">
+        <div class="modal-box drama-box">
+            <div class="drama-top-row">
+                <div>
+                    <div id="dramaStageBadge" class="drama-badge">ADEGAN</div>
+                    <h2 id="dramaTitle">Judul Adegan</h2>
+                </div>
+                <button type="button" id="skipDramaBtn" class="skip-scene-btn" data-i18n="drama_skip">⏭️ Skip</button>
+            </div>
+
+            <div id="dramaStage" class="drama-stage cinematic-stage">
+                <canvas id="dramaCanvas" width="560" height="230" class="drama-canvas"></canvas>
+                <div id="stageDad" class="stage-actor dad-actor hidden">🧔🏻</div>
+                <div id="stageActorsGroup" class="stage-actors-group hidden"></div>
+                <div id="stageProps" class="stage-props hidden"></div>
+            </div>
+
+            <div id="ratingResultBox" class="rating-box hidden"></div>
+            <p id="dramaCaption" class="drama-caption"></p>
+
+            <div class="drama-timer-wrap">
+                <div id="dramaProgressBar" class="drama-progress-bar"></div>
+            </div>
+            <p id="dramaTimerText" class="short-note">00s</p>
+
+            <button id="closeDramaBtn" class="action-btn hidden" style="margin-top:12px;" data-i18n="drama_continue">Lanjutkan</button>
+
+            <div id="endingChoiceGroup" class="choice-buttons hidden" style="margin-top:14px;">
+                <button id="playAgainBtn" class="action-btn" data-i18n="drama_play_again">🔄 Play Again (Badge Tetap)</button>
+                <button id="theEndBtn" class="dw-reject-btn" data-i18n="drama_the_end">🏁 The End</button>
+                <button id="closePreviewBtn" type="button" class="secondary-action-btn hidden" data-i18n="drama_close_preview">✖ Tutup Preview</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Kontainer Utama Game -->
+    <main class="main-container">
+        <nav class="game-nav">
+            <button class="nav-btn active" data-target="slot-game" data-i18n="nav_slot">🎰 Slot</button>
+            <button class="nav-btn" data-target="coin-game" data-i18n="nav_coin">🪙 Coin</button>
+            <button class="nav-btn" data-target="dice-game" data-i18n="nav_dice">🎲 Dice</button>
+            <button class="nav-btn" data-target="num-game" data-i18n="nav_num">🔢 Angka</button>
+            <button class="nav-btn" data-target="plinko-game" data-i18n="nav_plinko">⚪ Plinko</button>
+            <button class="nav-btn" data-target="mahjong-game" data-i18n="nav_mahjong">🀄 Mahjong</button>
+        </nav>
+
+        <!-- SLOT -->
+        <section id="slot-game" class="game-panel active">
+            <h1 data-i18n="slot_title">🎰 Slot</h1>
+            <p class="game-hint" data-i18n="slot_hint">Tiga simbol sama menang: biasa 3x, ⭐ 5x, 7️⃣ 8x.</p>
+            <div id="reels" class="reels">
+                <span class="reel">🍒</span>
+                <span class="reel">🍋</span>
+                <span class="reel">⭐</span>
+            </div>
+            <div class="bet-controls">
+                <span class="bet-label"><span data-i18n="bet_label">Taruhan</span> <small data-i18n="bet_max">maks $1000</small></span>
+                <div class="bet-stepper">
+                    <button type="button" class="bet-step" data-step="-5" aria-label="Kurangi taruhan">−</button>
+                    <input type="number" id="slotBetInput" value="10" min="5" max="1000" step="5">
+                    <button type="button" class="bet-step" data-step="5" aria-label="Tambah taruhan">+</button>
+                </div>
+                <div class="bet-chips">
+                    <button type="button" class="bet-chip" data-bet="10">$10</button>
+                    <button type="button" class="bet-chip" data-bet="50">$50</button>
+                    <button type="button" class="bet-chip" data-bet="100">$100</button>
+                    <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                </div>
+            </div>
+            <button id="spinBtn" class="action-btn game-main-btn" data-i18n="slot_spin">Spin</button>
+            <button id="gambleBtn" class="gamble-btn" data-i18n="slot_pawn">🏠 Gadaikan Rumah (+$280)</button>
+            <h2 id="slotMessage" class="message"></h2>
+        </section>
+
+        <!-- COIN FLIP -->
+        <section id="coin-game" class="game-panel">
+            <h1 data-i18n="coin_title">🪙 Coin Flip</h1>
+            <p class="game-hint" data-i18n="coin_hint">Tebak sisi koin. Tebakan benar membayar 1.8x.</p>
+            <div class="coin-wrapper">
+                <div id="coin" class="coin"><span class="coin-icon">🪙</span><span class="coin-label" data-i18n="coin_pick">Pilih sisi</span></div>
+            </div>
+            <div class="bet-controls">
+                <span class="bet-label"><span data-i18n="bet_label">Taruhan</span> <small data-i18n="bet_max">maks $1000</small></span>
+                <div class="bet-stepper">
+                    <button type="button" class="bet-step" data-step="-5" aria-label="Kurangi taruhan">−</button>
+                    <input type="number" id="coinBet" value="10" min="5" max="1000" step="5">
+                    <button type="button" class="bet-step" data-step="5" aria-label="Tambah taruhan">+</button>
+                </div>
+                <div class="bet-chips">
+                    <button type="button" class="bet-chip" data-bet="10">$10</button>
+                    <button type="button" class="bet-chip" data-bet="50">$50</button>
+                    <button type="button" class="bet-chip" data-bet="100">$100</button>
+                    <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                </div>
+            </div>
+            <div class="choice-buttons">
+                <button id="btnHeads" class="action-btn">👑 HEADS</button>
+                <button id="btnTails" class="action-btn">🦅 TAILS</button>
+            </div>
+            <h2 id="coinMessage" class="message"></h2>
+        </section>
+
+        <!-- DICE -->
+        <section id="dice-game" class="game-panel">
+            <h1 data-i18n="dice_title">🎲 High-Low Dice</h1>
+            <p class="game-hint" data-i18n="dice_hint">Tebak total dua dadu. Peluang menang 30%. Menang membayar 2x.</p>
+            <div id="diceContainer" class="dice-container">
+                <div class="die" id="die1"></div>
+                <div class="die" id="die2"></div>
+            </div>
+            <div class="bet-controls">
+                <span class="bet-label"><span data-i18n="bet_label">Taruhan</span> <small data-i18n="bet_max">maks $1000</small></span>
+                <div class="bet-stepper">
+                    <button type="button" class="bet-step" data-step="-5" aria-label="Kurangi taruhan">−</button>
+                    <input type="number" id="diceBet" value="15" min="5" max="1000" step="5">
+                    <button type="button" class="bet-step" data-step="5" aria-label="Tambah taruhan">+</button>
+                </div>
+                <div class="bet-chips">
+                    <button type="button" class="bet-chip" data-bet="10">$10</button>
+                    <button type="button" class="bet-chip" data-bet="50">$50</button>
+                    <button type="button" class="bet-chip" data-bet="100">$100</button>
+                    <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                </div>
+            </div>
+            <div class="choice-buttons">
+                <button id="btnLow" class="action-btn" data-i18n="dice_low">Kecil (2-6)</button>
+                <button id="btnHigh" class="action-btn" data-i18n="dice_high">Besar (8-12)</button>
+            </div>
+            <h2 id="diceMessage" class="message"></h2>
+        </section>
+
+        <!-- GERBANG & ANGKA (1-5) -->
+        <section id="num-game" class="game-panel">
+            <h1 data-i18n="num_title">🔢 Gerbang & Angka (1-5)</h1>
+            <div id="numGateBox" class="num-gate-box" data-i18n="num_gate_wait">Gerbang Peluang</div>
+            <div id="numWheel" class="num-wheel">?</div>
+            <div class="num-odds-row">
+                <span class="odds-chip">1: <b>1.7x</b></span>
+                <span class="odds-chip">2: <b>1.9x</b></span>
+                <span class="odds-chip">3: <b>2.1x</b></span>
+                <span class="odds-chip">4: <b>2.3x</b></span>
+                <span class="odds-chip">5: <b>2.5x</b></span>
+            </div>
+            <div class="bet-controls">
+                <span class="bet-label"><span data-i18n="bet_label">Taruhan</span> <small data-i18n="bet_max">maks $1000</small></span>
+                <div class="bet-stepper">
+                    <button type="button" class="bet-step" data-step="-5" aria-label="Kurangi taruhan">−</button>
+                    <input type="number" id="numBet" value="10" min="5" max="1000" step="5">
+                    <button type="button" class="bet-step" data-step="5" aria-label="Tambah taruhan">+</button>
+                </div>
+                <div class="bet-chips">
+                    <button type="button" class="bet-chip" data-bet="10">$10</button>
+                    <button type="button" class="bet-chip" data-bet="50">$50</button>
+                    <button type="button" class="bet-chip" data-bet="100">$100</button>
+                    <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                </div>
+            </div>
+            <button id="numPlayBtn" class="action-btn game-main-btn" data-i18n="num_play_btn">🎯 Masuk Gerbang & Putar</button>
+            <h2 id="numMessage" class="message"></h2>
+        </section>
+
+        <!-- PLINKO -->
+        <section id="plinko-game" class="game-panel">
+            <h1 data-i18n="plinko_title">⚪ Plinko</h1>
+            <p class="game-hint" data-i18n="plinko_hint">Bola memantul di pasak lalu jatuh ke kantong. Hadiah besar ada di tepi.</p>
+            <div class="plinko-stage">
+                <canvas id="plinkoCanvas" class="plinko-canvas" aria-label="Papan Plinko"></canvas>
+            </div>
+            <div id="plinkoHistory" class="plinko-history" aria-label="Hasil terakhir"></div>
+            <div class="bet-controls">
+                <span class="bet-label"><span data-i18n="bet_label">Taruhan</span> <small data-i18n="bet_max">maks $1000</small></span>
+                <div class="bet-stepper">
+                    <button type="button" class="bet-step" data-step="-5" aria-label="Kurangi taruhan">−</button>
+                    <input type="number" id="plinkoBet" value="20" min="5" max="1000" step="5">
+                    <button type="button" class="bet-step" data-step="5" aria-label="Tambah taruhan">+</button>
+                </div>
+                <div class="bet-chips">
+                    <button type="button" class="bet-chip" data-bet="10">$10</button>
+                    <button type="button" class="bet-chip" data-bet="50">$50</button>
+                    <button type="button" class="bet-chip" data-bet="100">$100</button>
+                    <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                </div>
+            </div>
+            <button id="dropPlinkoBtn" class="action-btn game-main-btn" data-i18n="plinko_drop">Jatuhkan Bola</button>
+            <h2 id="plinkoMessage" class="message"></h2>
+        </section>
+
+        <!-- MAHJONG SPIN -->
+        <section id="mahjong-game" class="game-panel">
+            <h1 data-i18n="mahjong_title">🀄 Mahjong Spin</h1>
+            <p class="game-hint" data-i18n="mahjong_hint">Cocokkan ubin dari kiri ke kanan untuk memicu runtuhan & pengganda. Peluang hadiah besar sangat langka!</p>
+            <div class="mj-header-bar">
+                <div id="mahjongMultTrail" class="mj-mult-trail"></div>
+                <div id="mahjongFreeSpins" class="mj-free-tag"></div>
+            </div>
+            <div id="mahjongGrid" class="mahjong-grid"></div>
+            <div class="bet-controls">
+                <span class="bet-label"><span data-i18n="bet_label">Taruhan</span> <small data-i18n="bet_max">maks $1000</small></span>
+                <div class="bet-stepper">
+                    <button type="button" class="bet-step" data-step="-5" aria-label="Kurangi taruhan">−</button>
+                    <input type="number" id="mahjongBet" value="20" min="5" max="1000" step="5">
+                    <button type="button" class="bet-step" data-step="5" aria-label="Tambah taruhan">+</button>
+                </div>
+                <div class="bet-chips">
+                    <button type="button" class="bet-chip" data-bet="10">$10</button>
+                    <button type="button" class="bet-chip" data-bet="50">$50</button>
+                    <button type="button" class="bet-chip" data-bet="100">$100</button>
+                    <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                </div>
+            </div>
+            <button id="mahjongSpinBtn" class="action-btn game-main-btn" data-i18n="mahjong_spin">Putar Mahjong</button>
+            <h2 id="mahjongMessage" class="message"></h2>
+        </section>
+    </main>
+
+    <!-- PATCH NOTES -->
+    <div id="patchModal" class="modal-overlay" style="z-index:880;">
+        <div class="modal-box patch-box">
+            <div class="modal-header">
+                <h2 data-i18n="patch_title">📝 Patch Notes</h2>
+                <button type="button" id="closePatchBtn" class="close-btn">✖</button>
+            </div>
+            <div id="patchNotesBody" class="patch-notes-body"></div>
+        </div>
+    </div>
+    <div id="appVersionTag" class="app-version-tag" aria-label="Versi game">v1.0 (Beta)</div>
+
+    <script src="i18n.js"></script>
+    <script src="audio.js"></script>
+    <script src="scenes.js"></script>
+    <script src="chess.js"></script>
+    <script src="slot.js"></script>
+    <script src="plinko.js"></script>
+    <script src="mahjong.js"></script>
+</body>
+</html>
