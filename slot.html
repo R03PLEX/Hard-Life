@@ -70,7 +70,7 @@
                     <input type="file" id="customAudioInput" accept="audio/*" multiple class="sr-only">
                     <button type="button" id="customAudioPickBtn" class="custom-upload-btn" data-i18n="settings_audio_pick_btn">➕ Pilih File Audio (.mp3 / .wav / .ogg)</button>
                     <div class="settings-row playlist-toggle-row">
-                        <span data-i18n="settings_custom_playlist_toggle">Putar Playlist Sendiri (Musik Utama, Lawan Debt Collector &amp; Catur)</span>
+                        <span data-i18n="settings_custom_playlist_toggle">Pakai Playlist Sendiri (Musik, Boss, Catur)</span>
                         <button type="button" id="customPlaylistToggleBtn" class="toggle-pill-btn">OFF</button>
                     </div>
                     <div id="customPlaylistControls" class="playlist-player-box">
@@ -78,11 +78,15 @@
                             <span id="customPlaylistNowPlaying" class="playlist-now-title">-</span>
                             <span id="customAudioStatus" class="playlist-count-pill"></span>
                         </div>
-                        <div class="playlist-btn-row">
+                        <div class="playlist-btn-row playlist-row-main">
                             <button type="button" id="customPrevBtn" class="pl-ctrl-btn" title="Previous">⏮️</button>
                             <button type="button" id="customPlayPauseBtn" class="pl-ctrl-btn pl-main-ctrl" data-i18n="settings_playlist_pause">⏸️ Jeda</button>
                             <button type="button" id="customNextBtn" class="pl-ctrl-btn" title="Next">⏭️</button>
-                            <button type="button" id="customClearPlaylistBtn" class="pl-ctrl-btn pl-clear-btn" data-i18n="settings_playlist_clear">🗑️ Hapus Semua</button>
+                        </div>
+                        <div class="playlist-btn-row playlist-row-modes">
+                            <button type="button" id="customShuffleBtn" class="pl-ctrl-btn" data-i18n="settings_playlist_shuffle">🔀 Acak</button>
+                            <button type="button" id="customLoopBtn" class="pl-ctrl-btn" data-i18n="settings_playlist_loop">🔂 Ulangi</button>
+                            <button type="button" id="customClearPlaylistBtn" class="pl-ctrl-btn pl-clear-btn" data-i18n="settings_playlist_clear">🗑️ Hapus</button>
                         </div>
                         <div id="customPlaylistList" class="playlist-tracks-list"></div>
                     </div>
@@ -172,9 +176,9 @@
                         <button type="button" id="adminToggleSeeBadgesBtn" class="admin-btn">👁️ Lihat Info Badge: OFF</button>
                         <button type="button" id="adminInfMoneyBtn" class="admin-btn">💰 Uang Unlimited ($∞): OFF</button>
                         <button type="button" id="adminInfDebtBtn" class="admin-btn">💀 Minus Unlimited (-$∞): OFF</button>
-                        <button type="button" id="adminOpenDarkWebBtn" class="admin-btn admin-btn-purple">🕶️ Tombol Dark-Web di Menu: OFF</button>
+                        <button type="button" id="adminOpenDarkWebBtn" class="admin-btn admin-btn-purple">🕶️ Ikon Dark-Web: OFF</button>
                         <button type="button" id="adminToggleNoDebtBtn" class="admin-btn">🛡️ Imun Debt Collector: OFF</button>
-                        <button type="button" id="adminToggleContinueBtn" class="admin-btn">♾️ Lanjut Setelah Semua Meninggal: OFF</button>
+                        <button type="button" id="adminToggleContinueBtn" class="admin-btn">♾️ Lanjut Setelah Tiada: OFF</button>
                         <button type="button" id="adminToggleNoScenesBtn" class="admin-btn">🎞️ Tanpa Adegan: OFF</button>
                     </div>
                     <button type="button" id="adminShowCodesBtn" class="admin-btn admin-btn-codes" style="margin-top:8px;width:100%;" data-i18n="admin_codes_btn">🔑 Lihat Kode Rahasia</button>
@@ -630,12 +634,12 @@
     <!-- Kontainer Utama Game -->
     <main class="main-container">
         <nav class="game-nav">
-            <button class="nav-btn active" data-target="slot-game" data-i18n="nav_slot">🎰 Slot</button>
-            <button class="nav-btn" data-target="coin-game" data-i18n="nav_coin">🪙 Coin</button>
-            <button class="nav-btn" data-target="dice-game" data-i18n="nav_dice">🎲 Dice</button>
-            <button class="nav-btn" data-target="num-game" data-i18n="nav_num">🔢 Angka</button>
-            <button class="nav-btn" data-target="plinko-game" data-i18n="nav_plinko">⚪ Plinko</button>
-            <button class="nav-btn" data-target="mahjong-game" data-i18n="nav_mahjong">🀄 Mahjong</button>
+            <button class="nav-btn active" data-target="slot-game"><span class="nav-ico">🎰</span><span class="nav-lbl" data-i18n="nav_slot">Slot</span></button>
+            <button class="nav-btn" data-target="coin-game"><span class="nav-ico">🪙</span><span class="nav-lbl" data-i18n="nav_coin">Coin</span></button>
+            <button class="nav-btn" data-target="dice-game"><span class="nav-ico">🎲</span><span class="nav-lbl" data-i18n="nav_dice">Dice</span></button>
+            <button class="nav-btn" data-target="num-game"><span class="nav-ico">🚪</span><span class="nav-lbl" data-i18n="nav_num">Gerbang</span></button>
+            <button class="nav-btn" data-target="plinko-game"><span class="nav-ico">⚪</span><span class="nav-lbl" data-i18n="nav_plinko">Plinko</span></button>
+            <button class="nav-btn" data-target="mahjong-game"><span class="nav-ico">🀄</span><span class="nav-lbl" data-i18n="nav_mahjong">Mahjong</span></button>
         </nav>
 
         <!-- SLOT -->
@@ -723,33 +727,40 @@
             <h2 id="diceMessage" class="message"></h2>
         </section>
 
-        <!-- GERBANG & ANGKA (1-5) -->
+        <!-- GERBANG: EARN MORE OR ENOUGH -->
         <section id="num-game" class="game-panel">
-            <h1 data-i18n="num_title">🔢 Gerbang & Angka (1-5)</h1>
-            <div id="numGateBox" class="num-gate-box" data-i18n="num_gate_wait">Gerbang Peluang</div>
-            <div id="numWheel" class="num-wheel">?</div>
-            <div class="num-odds-row">
-                <span class="odds-chip">1: <b>1.7x</b></span>
-                <span class="odds-chip">2: <b>1.9x</b></span>
-                <span class="odds-chip">3: <b>2.1x</b></span>
-                <span class="odds-chip">4: <b>2.3x</b></span>
-                <span class="odds-chip">5: <b>2.5x</b></span>
+            <h1 data-i18n="num_title">🚪 Gerbang: Lanjut atau Cukup</h1>
+            <div id="numGateBox" class="num-gate-box">Gate 0</div>
+            <div id="numWheel" class="num-wheel">🚪</div>
+            <div class="num-info-row">
+                <span class="odds-chip"><span data-i18n="num_stake_chip">Modal</span> <b id="numStakeVal">$0</b></span>
+                <span class="odds-chip"><span data-i18n="num_pot_chip">Hadiah Terkumpul</span> <b id="numPotVal">$0</b></span>
+                <span class="odds-chip"><span data-i18n="num_next_chip">Gate Berikutnya</span> <b id="numNextVal">+$0</b></span>
             </div>
-            <div class="bet-controls">
-                <span class="bet-label"><span data-i18n="bet_label">Taruhan</span> <small data-i18n="bet_max">maks $1000</small></span>
-                <div class="bet-stepper">
-                    <button type="button" class="bet-step" data-step="-5" aria-label="Kurangi taruhan">−</button>
-                    <input type="number" id="numBet" value="10" min="5" max="1000" step="5">
-                    <button type="button" class="bet-step" data-step="5" aria-label="Tambah taruhan">+</button>
+            <div id="numSetup">
+                <div class="bet-controls" data-min="100">
+                    <span class="bet-label"><span data-i18n="num_stake_label">Modal Masuk</span> <small data-i18n="num_stake_hint">min $100 • maks $1000</small></span>
+                    <div class="bet-stepper">
+                        <button type="button" class="bet-step" data-step="-50" aria-label="Kurangi modal">−</button>
+                        <input type="number" id="numBet" value="100" min="100" max="1000" step="50">
+                        <button type="button" class="bet-step" data-step="50" aria-label="Tambah modal">+</button>
+                    </div>
+                    <div class="bet-chips">
+                        <button type="button" class="bet-chip" data-bet="100">$100</button>
+                        <button type="button" class="bet-chip" data-bet="250">$250</button>
+                        <button type="button" class="bet-chip" data-bet="500">$500</button>
+                        <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                    </div>
                 </div>
-                <div class="bet-chips">
-                    <button type="button" class="bet-chip" data-bet="10">$10</button>
-                    <button type="button" class="bet-chip" data-bet="50">$50</button>
-                    <button type="button" class="bet-chip" data-bet="100">$100</button>
-                    <button type="button" class="bet-chip" data-bet="max">MAX</button>
+                <button id="numPlayBtn" class="action-btn game-main-btn" data-i18n="num_play_btn">🚪 Bayar & Mulai</button>
+            </div>
+            <div id="numDecision" class="num-decision hidden">
+                <p id="numWarn" class="num-warn"></p>
+                <div class="num-decision-btns">
+                    <button type="button" id="numContinueBtn" class="action-btn num-continue-btn" data-i18n="num_continue_btn">➡️ Lanjut</button>
+                    <button type="button" id="numEnoughBtn" class="action-btn num-enough-btn" data-i18n="num_enough_btn">💰 Cukup</button>
                 </div>
             </div>
-            <button id="numPlayBtn" class="action-btn game-main-btn" data-i18n="num_play_btn">🎯 Masuk Gerbang & Putar</button>
             <h2 id="numMessage" class="message"></h2>
         </section>
 
@@ -817,7 +828,7 @@
             <div id="patchNotesBody" class="patch-notes-body"></div>
         </div>
     </div>
-    <div id="appVersionTag" class="app-version-tag" aria-label="Versi game">v1.0 (Beta)</div>
+    <div id="appVersionTag" class="app-version-tag" aria-label="Versi game">v1.2.0 (Beta)</div>
 
     <script src="i18n.js"></script>
     <script src="audio.js"></script>
