@@ -1305,6 +1305,17 @@ const GameAudio = (() => {
         playTone(on ? 880 : 520, 0.05, "triangle", 0.06, 0);
     }
 
+    // HP (iOS/Android) memblokir suara sampai ada sentuhan pertama: buka kunci audio sekali saja
+    function unlockAudioOnce() {
+        try {
+            getSfxCtx();
+            if (bgmCtx && bgmCtx.state === "suspended") bgmCtx.resume().catch(() => {});
+        } catch (_) {}
+    }
+    ["pointerdown", "touchend", "keydown"].forEach(ev => {
+        window.addEventListener(ev, unlockAudioOnce, { once: true, passive: true });
+    });
+
     function setSfxVolume(v) {
         const clamped = Math.max(0, Math.min(1, Number(v)));
         if (isNaN(clamped)) return;

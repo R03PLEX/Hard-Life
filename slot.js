@@ -253,6 +253,8 @@ function renderSettingsModalState() {
     if (accTime) accTime.textContent = formatPlayTime(playingTimeSec);
     renderPlaylistUI();
     renderEndingSongsUI();
+    const codeRow = document.getElementById("settingsCodeRow");
+    if (codeRow) codeRow.classList.toggle("hidden", !(isLoggedIn && isGuestMode));
 }
 
 // === LAGU ENDING KUSTOM (Good / Bad / Debt) ===
@@ -1087,6 +1089,24 @@ const GUEST_CHEATS = {
         triggerAllDeceasedBadEnding(true);
     }
 };
+
+// Dipakai tombol "Pakai" di Pengaturan (HP tidak punya keyboard fisik untuk mengetik kode)
+function applySecretCodeFromInput() {
+    const input = document.getElementById("settingsCodeInput");
+    const code = (input.value || "").trim().toUpperCase();
+    if (!code) return;
+    if (!isLoggedIn || !isGuestMode || !GUEST_CHEATS[code]) {
+        showToast("🔑", t("settings_code_invalid"));
+        return;
+    }
+    input.value = "";
+    document.getElementById("settingsModal").classList.remove("active");
+    GUEST_CHEATS[code]();
+}
+document.getElementById("settingsCodeBtn").addEventListener("click", applySecretCodeFromInput);
+document.getElementById("settingsCodeInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); applySecretCodeFromInput(); }
+});
 
 document.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : "";
