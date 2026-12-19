@@ -64,7 +64,19 @@ let cheatSeeAllBadges = false;
 // ===== PATCH NOTES =====
 // Tambahkan catatan update di sini. Entri terbaru taruh paling atas. Contoh:
 // { version: "v1.2.0 (Beta)", date: "19 Des 2026", notes: ["Fitur baru A", "Perbaikan B"] }
-const PATCH_NOTES = [];
+const PATCH_NOTES = [
+    {
+        version: "Update v1.1",
+        date: "",
+        notes: [
+            "🚪 The Number game has been completely revamped! It's now a push-your-luck Gate Climb: pay to enter, pass gate after gate, and decide when to say \"Enough\" and cash out.",
+            "🎵 Custom songs are more reliable than ever, with several bug fixes: playlists no longer stop on their own, and ending songs now fit the length of the ending scene.",
+            "🔀 Playlist upgrade: new Shuffle and Loop (repeat one song) buttons.",
+            "🔊 Added several new sound effects (SFX) for a more lively game.",
+            "📱 Now available on mobile! Take your family anywhere."
+        ]
+    }
+];
 
 let adminUnlocked = false;
 let cheatContinueAfterDeath = false; // Admin: lanjut main walau seluruh keluarga meninggal
@@ -171,6 +183,10 @@ function renderPlaylistUI() {
     if (pauseBtn) {
         pauseBtn.textContent = st.paused ? t("settings_playlist_play") : t("settings_playlist_pause");
     }
+    const shuffleBtn = document.getElementById("customShuffleBtn");
+    const loopBtn = document.getElementById("customLoopBtn");
+    if (shuffleBtn) { shuffleBtn.classList.toggle("on", !!st.shuffle); shuffleBtn.disabled = st.tracks.length === 0; }
+    if (loopBtn) { loopBtn.classList.toggle("on", !!st.loopOne); loopBtn.disabled = st.tracks.length === 0; }
     if (prevBtn) prevBtn.disabled = st.tracks.length === 0;
     if (nextBtn) nextBtn.disabled = st.tracks.length === 0;
     if (clearBtn) clearBtn.disabled = st.tracks.length === 0;
@@ -268,20 +284,20 @@ function renderEndingSongsUI() {
         const pick = `<button type="button" class="custom-upload-btn ending-pick-btn" data-end-pick="${slot}">${s ? t("ending_replace_btn") : t("ending_pick_btn")}</button>`;
         if (!s) return `<div class="ending-song-card">${head}${pick}</div>`;
         const previewing = st.previewing === slot;
+        const fitMsg = s.tooShort
+            ? `⚠️ ${t("ending_too_short", { scene: s.scene, left: Math.max(0, s.duration - s.start).toFixed(1) })}`
+            : `✅ ${t("ending_fit_ok", { scene: s.scene })}`;
         return `<div class="ending-song-card has-song">${head}
             <div class="ending-range-row">
                 <label>${t("ending_start_lbl")}
                     <input type="number" class="ending-sec-input" data-end-start="${slot}" min="0" max="${Math.max(0, s.duration - 0.5).toFixed(1)}" step="0.5" value="${s.start}">
                 </label>
-                <label>${t("ending_end_lbl")}
-                    <input type="number" class="ending-sec-input" data-end-end="${slot}" min="0.5" max="${s.duration.toFixed(1)}" step="0.5" value="${s.end}">
+                <label>${t("ending_scene_len_lbl")}
+                    <input type="text" class="ending-sec-input" value="${s.scene}s (${fmtSec(s.start)} → ${fmtSec(s.end)})" readonly disabled>
                 </label>
             </div>
-            <div class="ending-range-hint">${t("ending_range_hint", { total: fmtSec(s.duration), from: fmtSec(s.start), to: fmtSec(s.end) })}</div>
-            <div class="settings-row ending-loop-row">
-                <span>${t("ending_loop_lbl")}</span>
-                <button type="button" class="toggle-pill-btn ${s.loop ? "on" : ""}" data-end-loop="${slot}">${s.loop ? "ON" : "OFF"}</button>
-            </div>
+            <div class="ending-range-hint">${t("ending_song_len", { total: fmtSec(s.duration) })}</div>
+            <div class="ending-fit-hint ${s.tooShort ? "warn" : ""}">${fitMsg}</div>
             <div class="ending-btn-row">
                 <button type="button" class="pl-ctrl-btn pl-main-ctrl" data-end-preview="${slot}">${previewing ? t("ending_stop_btn") : t("ending_preview_btn")}</button>
                 <button type="button" class="pl-ctrl-btn" data-end-pick="${slot}">${t("ending_replace_btn")}</button>
@@ -297,13 +313,6 @@ function renderEndingSongsUI() {
     }));
     box.querySelectorAll("[data-end-start]").forEach(inp => inp.addEventListener("change", () => {
         GameAudio.updateEndingSong(inp.dataset.endStart, { start: inp.value });
-    }));
-    box.querySelectorAll("[data-end-end]").forEach(inp => inp.addEventListener("change", () => {
-        GameAudio.updateEndingSong(inp.dataset.endEnd, { end: inp.value });
-    }));
-    box.querySelectorAll("[data-end-loop]").forEach(btn => btn.addEventListener("click", () => {
-        const cur = GameAudio.getEndingSongs()[btn.dataset.endLoop];
-        if (cur) GameAudio.updateEndingSong(btn.dataset.endLoop, { loop: !cur.loop });
     }));
     box.querySelectorAll("[data-end-preview]").forEach(btn => btn.addEventListener("click", () => {
         const slot = btn.dataset.endPreview;
@@ -364,6 +373,16 @@ document.getElementById("customPrevBtn").addEventListener("click", () => {
 });
 document.getElementById("customNextBtn").addEventListener("click", () => {
     GameAudio.nextPlaylistTrack();
+    renderPlaylistUI();
+});
+document.getElementById("customShuffleBtn").addEventListener("click", () => {
+    const on = GameAudio.setPlaylistShuffle(!GameAudio.getPlaylistState().shuffle);
+    if (GameAudio.toggleTick) GameAudio.toggleTick(on);
+    renderPlaylistUI();
+});
+document.getElementById("customLoopBtn").addEventListener("click", () => {
+    const on = GameAudio.setPlaylistLoopOne(!GameAudio.getPlaylistState().loopOne);
+    if (GameAudio.toggleTick) GameAudio.toggleTick(on);
     renderPlaylistUI();
 });
 document.getElementById("customPlayPauseBtn").addEventListener("click", () => {
@@ -1446,7 +1465,30 @@ const professions = [
 ];
 
 // === DATA KELUARGA ===
+// Tanggal ulang tahun bawaan anak-anak (bulan 0-11, tanggal). Umur bertambah 1 tahun tiap tanggal ini.
+const DEFAULT_BIRTHDAYS = {
+    kakak_cewek: { m: 2, d: 14 },
+    kakak_cowok: { m: 7, d: 27 },
+    adik_cowok: { m: 10, d: 5 }
+};
+
+function ensureBirthdays(list) {
+    list.forEach(m => {
+        if (!m || !(m.isChild || m.isPet)) return;
+        if (typeof m.birthMonth === "number" && typeof m.birthDay === "number") return;
+        const def = DEFAULT_BIRTHDAYS[m.id];
+        if (def) { m.birthMonth = def.m; m.birthDay = def.d; return; }
+        m.birthMonth = Math.floor(Math.random() * 12);
+        m.birthDay = 1 + Math.floor(Math.random() * 28);
+    });
+    return list;
+}
+
 function createInitialFamily() {
+    return ensureBirthdays(createInitialFamilyRaw());
+}
+
+function createInitialFamilyRaw() {
     return [
         {
             id: "mama",
@@ -1828,6 +1870,7 @@ document.getElementById("loginLoadBtn").addEventListener("click", () => {
 });
 
 function returnToLoginScreen() {
+    numAutoCashOut();
     saveGameProgress();
     isLoggedIn = false;
     isGuestMode = false;
@@ -1888,6 +1931,7 @@ function loadGameProgress(username) {
         // Save lama: nama bawaan masih memakai peran ("Mama Sari") -> jadi nama saja
         const OLD_DEFAULT_NAMES = { "Mama Sari": "Sari", "Kakak Clara": "Clara", "Kakak Rafa": "Rafa", "Adik Bima": "Bima" };
         familyMembers.forEach(m => { if (m && OLD_DEFAULT_NAMES[m.name]) m.name = OLD_DEFAULT_NAMES[m.name]; });
+        ensureBirthdays(familyMembers);
         goodEndingTriggered = !!data.goodEndingTriggered;
         badEndingTriggered = !!data.badEndingTriggered;
 
@@ -1956,43 +2000,74 @@ function formatDateID(d) {
     return `${String(d.getDate()).padStart(2, "0")} ${list[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+function isLeapYear(y) { return (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0; }
+
+// Berapa kali tanggal ulang tahun (bulan, tanggal) terlewati dalam rentang (prev, next]
+function birthdaysPassed(prev, next, month, day) {
+    let count = 0;
+    for (let y = prev.getFullYear(); y <= next.getFullYear(); y++) {
+        const d = (month === 1 && day === 29 && !isLeapYear(y)) ? 28 : day;
+        const bd = new Date(y, month, d, 0, 0, 0);
+        if (bd > prev && bd <= next) count++;
+    }
+    return count;
+}
+
+function formatBirthday(m) {
+    if (typeof m.birthMonth !== "number") return "";
+    const monthsId = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    const monthsEn = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    return `${m.birthDay} ${(isEn() ? monthsEn : monthsId)[m.birthMonth]}`;
+}
+
+// Umur bertambah 1 tahun TEPAT di hari ulang tahun masing-masing
+function ageUpMember(m) {
+    if (!m || m.deceased) return;
+    if (m.isChild && !m.movedOut) {
+        m.age += 1;
+        const baseRole = m.role.split(" (")[0];
+        m.role = `${baseRole} (${m.age} Thn)`;
+        if (m.roleEn) {
+            const baseEn = m.roleEn.split(" (")[0];
+            m.roleEn = `${baseEn} (${m.age} yo)`;
+        }
+        showToast(`🎂 ${isEn() ? "Happy Birthday" : "Selamat Ulang Tahun"}, ${m.name}!`,
+            isEn() ? `${m.name} is now ${m.age} years old.` : `${m.name} kini berumur ${m.age} tahun.`);
+        if (m.age >= 18) {
+            triggerChildGraduationScene(m);
+        }
+    }
+    if (m.isPet) {
+        m.age = (m.age || 1) + 1;
+        showToast(`🎂 ${isEn() ? "Happy Birthday" : "Selamat Ulang Tahun"}, ${m.name}!`,
+            isEn() ? `${m.name} is now ${m.age} years old.` : `${m.name} kini berumur ${m.age} tahun.`);
+        const limitAge = m.deathAge || m.maxAge || 12;
+        if (m.age >= limitAge && !cheatImmortalFamily) {
+            killMemberWithReason(m, isEn()
+                ? `Passed away due to old age (${m.age} yrs).`
+                : `Meninggal karena usia tua (${m.age} tahun).`);
+        }
+    }
+}
+
+// Kalender maju 1 hari tiap 300 ms (± 1,5x lebih cepat dari sebelumnya),
+// sehingga umur bertambah TEPAT di tanggal ulang tahun, bukan beberapa hari sesudahnya.
+let calendarTickCount = 0;
 setInterval(() => {
     if (!isLoggedIn || isGamePaused()) return;
-    const prevYear = currentDate.getFullYear();
-    currentDate.setDate(currentDate.getDate() + 10);
+    const prevDate = new Date(currentDate.getTime());
+    currentDate.setDate(currentDate.getDate() + 1);
     globalDateEl.textContent = formatDateID(currentDate);
 
-    if (currentDate.getFullYear() > prevYear) {
-        const yearsPassed = currentDate.getFullYear() - prevYear;
-        familyMembers.forEach(m => {
-            if (m.deceased) return;
-
-            if (m.isChild && !m.movedOut) {
-                m.age += yearsPassed;
-                const baseRole = m.role.split(" (")[0];
-                m.role = `${baseRole} (${m.age} Thn)`;
-                if (m.roleEn) {
-                    const baseEn = m.roleEn.split(" (")[0];
-                    m.roleEn = `${baseEn} (${m.age} yo)`;
-                }
-                if (m.age >= 18) {
-                    triggerChildGraduationScene(m);
-                }
-            }
-
-            if (m.isPet) {
-                m.age = (m.age || 1) + yearsPassed;
-                const limitAge = m.deathAge || m.maxAge || 12;
-                if (m.age >= limitAge && !cheatImmortalFamily) {
-                    killMemberWithReason(m, isEn()
-                        ? `Passed away due to old age (${m.age} yrs).`
-                        : `Meninggal karena usia tua (${m.age} tahun).`);
-                }
-            }
-        });
-    }
-    saveGameProgress();
-}, 4500);
+    familyMembers.slice().forEach(m => {
+        if (!m || m.deceased || !(m.isChild || m.isPet)) return;
+        if (typeof m.birthMonth !== "number") ensureBirthdays([m]);
+        const n = birthdaysPassed(prevDate, currentDate, m.birthMonth, m.birthDay);
+        for (let k = 0; k < n; k++) ageUpMember(m);
+    });
+    calendarTickCount++;
+    if (calendarTickCount % 15 === 0) saveGameProgress();
+}, 300);
 
 // === RESET STOK SETIAP 5 MENIT + COUNTDOWN TOKO + PLAYING TIME ===
 setInterval(() => {
@@ -2588,7 +2663,10 @@ function playAnimatedEnding({ theme, graveCount, kidsCount, mamaAlive, badge, ti
         });
     }
 
-    if (mood) GameAudio.startMoodMusic(mood);
+    if (mood) {
+        if (GameAudio.setEndingSceneLength) GameAudio.setEndingSceneLength(mood, durationSec);
+        GameAudio.startMoodMusic(mood);
+    }
 
     const finishPlayback = () => {
         clearInterval(dramaInterval);
@@ -2872,10 +2950,11 @@ function updateFamilyCard(card, m) {
     if (hasDisab) setText("disab", isEn() ? `🦿 Injured (${m.disabilities.length})` : `🦿 Cacat (${m.disabilities.length})`);
 
     // Hewan: hanya tampilkan umur sekarang tanpa menampilkan umur maksimal!
-    q("ageRow").classList.toggle("hidden", !m.isPet);
+    q("ageRow").classList.toggle("hidden", !(m.isPet || (m.isChild && !m.movedOut)));
     q("boredRow").classList.toggle("hidden", !!m.isPet);
     q("loveRow").classList.toggle("hidden", !!m.isPet);
-    if (m.isPet) setText("age", isEn() ? `🎂 Age: ${m.age || 1} yrs` : `🎂 Umur: ${m.age || 1} Thn`);
+    if (m.isPet) setText("age", isEn() ? `🎂 Age: ${m.age || 1} yrs • ${formatBirthday(m)}` : `🎂 Umur: ${m.age || 1} Thn • ${formatBirthday(m)}`);
+    else if (m.isChild && !m.movedOut) setText("age", isEn() ? `🎂 Birthday: ${formatBirthday(m)}` : `🎂 Ulang tahun: ${formatBirthday(m)}`);
 
     setText("funTxt", `${t("char_fun_lbl")}: ${m.fun}%`);
     q("funBar").style.width = pct(m.fun);
@@ -2948,6 +3027,8 @@ function renderPetAdoptShop() {
                 role: "Hewan Peliharaan",
                 roleEn: "Pet",
                 age: startAge,
+                birthMonth: Math.floor(Math.random() * 12),
+                birthDay: 1 + Math.floor(Math.random() * 28),
                 maxAge: pet.maxAge,
                 deathAge,
                 isChild: false, isPet: true, renamedOnce: false, graduated: false, movedOut: false, profession: null,
@@ -3711,14 +3792,16 @@ window.clampBet = clampBet;
 
 document.querySelectorAll(".bet-controls").forEach(box => {
     const input = box.querySelector("input");
+    const minVal = parseInt(box.dataset.min, 10) || 5;
     box.addEventListener("click", (e) => {
         const btn = e.target.closest("button");
         if (!btn) return;
-        let value = clampBet(input.value, 5);
-        if (btn.dataset.step) value = clampBet(value + parseInt(btn.dataset.step, 10), 5);
+        let value = clampBet(input.value, minVal);
+        if (btn.dataset.step) value = clampBet(value + parseInt(btn.dataset.step, 10), minVal);
         else if (btn.dataset.bet === "max") value = MAX_BET;
-        else if (btn.dataset.bet) value = clampBet(btn.dataset.bet, 5);
+        else if (btn.dataset.bet) value = clampBet(btn.dataset.bet, minVal);
         input.value = value;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
     });
 });
 
@@ -3973,95 +4056,175 @@ function playDice(choice) {
     }, 1100);
 }
 
-// === NUMBER GAME: GERBANG 1 + RODA ANGKA BERBOBOT (peluang tidak ditampilkan ke pemain) ===
+// === GERBANG: EARN MORE OR ENOUGH ===
+// Bayar modal (min $100, maks $1000) -> mulai di Gate 0 -> coba tembus Gate 1, 2, 3, ...
+// Setiap gate yang ditembus menambah hadiah ke "pot". Pemain bisa CUKUP (ambil pot) atau LANJUT.
+// Kalau gagal di gate mana pun, modal + seluruh pot hangus. Tidak ada batas gate, tapi
+// peluang tiap gate selalu lebih kecil dari gate sebelumnya (peluang tidak ditampilkan ke pemain).
 const numWheel = document.getElementById("numWheel");
 const numGateBox = document.getElementById("numGateBox");
 const numMessage = document.getElementById("numMessage");
 const numPlayBtn = document.getElementById("numPlayBtn");
+const numContinueBtn = document.getElementById("numContinueBtn");
+const numEnoughBtn = document.getElementById("numEnoughBtn");
+const numBetInput = document.getElementById("numBet");
+const NUM_MIN_STAKE = 100;
 
-const NUM_TABLE = [
-    { num: 1, weight: 30, mult: 1.7 },
-    { num: 2, weight: 25, mult: 1.9 },
-    { num: 3, weight: 20, mult: 2.1 },
-    { num: 4, weight: 15, mult: 2.3 },
-    { num: 5, weight: 10, mult: 2.5 }
-];
+const numState = { active: false, stake: 0, gate: 0, pot: 0 };
 
-function pickWeightedNumber() {
-    if (cheatAlwaysWin) return NUM_TABLE[4];
-    const adj = NUM_TABLE.map(entry => {
-        const bonus = luckMultiplier > 1 ? Math.pow(entry.num, (luckMultiplier - 1) * 0.28) : 1;
-        return { entry, w: entry.weight * bonus };
-    });
-    const total = adj.reduce((s, x) => s + x.w, 0);
-    let r = Math.random() * total;
-    for (const item of adj) {
-        r -= item.w;
-        if (r <= 0) return item.entry;
-    }
-    return NUM_TABLE[0];
+// Peluang menembus gate ke-n (n >= 1): 60% di Gate 1, lalu turun 15% (relatif) tiap gate
+function numGateChance(n) {
+    return Math.max(0.02, 0.60 * Math.pow(0.85, n - 1));
+}
+// Hadiah menembus gate ke-n: Gate 1 = 50% modal (modal $100 -> $50), naik 25% modal tiap gate
+function numGatePrize(n, stake) {
+    return Math.round(stake * (0.5 + 0.25 * (n - 1)));
 }
 
-numPlayBtn.addEventListener("click", () => {
-    if (!isLoggedIn || isPlaying || isGamePaused()) return;
-    const bet = clampBet(document.getElementById("numBet").value, 5);
-    document.getElementById("numBet").value = bet;
+function numRefresh() {
+    const awaiting = numState.active && !isPlaying;
+    const stakeShown = numState.active ? numState.stake : clampBet(numBetInput.value, NUM_MIN_STAKE);
+    const nextGate = numState.active ? numState.gate + 1 : 1;
+    document.getElementById("numStakeVal").textContent = `$${stakeShown}`;
+    document.getElementById("numPotVal").textContent = `$${numState.active ? numState.pot : 0}`;
+    document.getElementById("numNextVal").textContent = `+$${numGatePrize(nextGate, stakeShown)}`;
+    document.getElementById("numSetup").classList.toggle("hidden", numState.active);
+    document.getElementById("numDecision").classList.toggle("hidden", !awaiting);
+    if (awaiting) {
+        const prize = numGatePrize(numState.gate + 1, numState.stake);
+        document.getElementById("numWarn").textContent = isEn()
+            ? `Continue: fail Gate ${numState.gate + 1} and you lose EVERYTHING ($${numState.pot}). Pass and win +$${prize} more. Enough: take $${numState.pot} now.`
+            : `Lanjut: gagal di Gate ${numState.gate + 1} = SEMUA hangus ($${numState.pot}). Berhasil: +$${prize}. Cukup: ambil $${numState.pot} sekarang.`;
+        numEnoughBtn.textContent = isEn() ? `💰 Enough (take $${numState.pot})` : `💰 Cukup (ambil $${numState.pot})`;
+    }
+}
+numBetInput.addEventListener("input", () => { if (!numState.active) numRefresh(); });
+numBetInput.addEventListener("change", () => {
+    numBetInput.value = clampBet(numBetInput.value, NUM_MIN_STAKE);
+    if (!numState.active) numRefresh();
+});
 
-    isPlaying = true;
-    numPlayBtn.disabled = true;
-    if (!cheatUnlimitedMoney && !cheatUnlimitedDebt) balance -= bet;
-    updateBalanceUI();
-
+// Dipakai saat logout: pemain tidak kehilangan pot karena keluar di tengah permainan
+function numAutoCashOut() {
+    if (!numState.active) return;
+    if (!cheatUnlimitedMoney && !cheatUnlimitedDebt) balance += numState.pot;
+    numState.active = false;
+    numState.stake = 0; numState.gate = 0; numState.pot = 0;
+    numPlayBtn.disabled = false;
+    numWheel.textContent = "🚪";
+    numWheel.className = "num-wheel";
     numGateBox.className = "num-gate-box";
-    numGateBox.textContent = isEn() ? "Crossing Gate 1..." : "Melewati Gerbang 1...";
-    setMessage(numMessage, isEn() ? "Testing Gate 1..." : "Menguji gerbang pertama...");
+    numGateBox.textContent = "Gate 0";
+    numRefresh();
+}
 
-    const interval = setInterval(() => {
+function numAttemptGate() {
+    const nextGate = numState.gate + 1;
+    isPlaying = true;
+    numContinueBtn.disabled = true;
+    numEnoughBtn.disabled = true;
+    numPlayBtn.disabled = true;
+    numRefresh(); // sembunyikan panel pilihan selama gerbang diuji
+    numWheel.className = "num-wheel";
+    numGateBox.className = "num-gate-box";
+    numGateBox.textContent = isEn() ? `Crossing Gate ${nextGate}...` : `Menguji Gate ${nextGate}...`;
+    setMessage(numMessage, isEn() ? `Trying to pass Gate ${nextGate}...` : `Menguji Gate ${nextGate}...`);
+
+    // Saat berputar: tanda ✔ / ✖ berganti acak tiap tick (tanpa angka)
+    const ticker = setInterval(() => {
         if (isGamePaused()) return;
-        numWheel.textContent = Math.floor(Math.random() * 5) + 1;
+        const good = Math.random() < 0.5;
+        numWheel.textContent = good ? "✔" : "✖";
+        numWheel.className = "num-wheel " + (good ? "pass" : "fail");
         GameAudio.spinTick();
     }, 85);
 
     setTimeout(() => {
-        const gateChance = cheatAlwaysWin ? 1 : (cheatUnlucky ? 0 : Math.min(0.95, 0.40 * luckMultiplier));
-        const passedGate = Math.random() < gateChance;
+        clearInterval(ticker);
+        const chance = cheatAlwaysWin ? 1 : (cheatUnlucky ? 0 : Math.min(0.95, numGateChance(nextGate) * luckMultiplier));
+        const passed = Math.random() < chance;
 
-        if (!passedGate) {
-            clearInterval(interval);
+        if (!passed) {
             numWheel.textContent = "✖";
+            numWheel.className = "num-wheel fail";
             numGateBox.className = "num-gate-box fail";
-            numGateBox.textContent = isEn() ? "❌ Blocked at Gate 1" : "❌ Gagal di Gerbang 1";
-            setMessage(numMessage, isEn() ? `Blocked at Gate 1! Lost -$${bet}` : `Gagal menembus gerbang pertama! Kalah -$${bet}`, "lose");
-            GameAudio.lose();
+            numGateBox.textContent = isEn() ? `❌ Blocked at Gate ${nextGate}` : `❌ Gagal di Gate ${nextGate}`;
+            setMessage(numMessage, nextGate === 1
+                ? (isEn() ? `Blocked at Gate 1! Lost -$${numState.stake}` : `Gagal menembus Gate 1! Kalah -$${numState.stake}`)
+                : (isEn() ? `Blocked at Gate ${nextGate}! The $${numState.pot} you had built up (stake + winnings) is gone.`
+                          : `Gagal di Gate ${nextGate}! $${numState.pot} hangus.`), "lose");
+            if (GameAudio.gateFail) GameAudio.gateFail(); else GameAudio.lose();
+            numState.active = false;
+            numState.stake = 0; numState.gate = 0; numState.pot = 0;
             isPlaying = false;
             numPlayBtn.disabled = false;
+            numContinueBtn.disabled = false;
+            numEnoughBtn.disabled = false;
+            numRefresh();
             updateBalanceUI();
             return;
         }
 
+        numState.gate = nextGate;
+        const prize = numGatePrize(nextGate, numState.stake);
+        numState.pot += prize;
+        numWheel.textContent = "✔";
+        numWheel.className = "num-wheel pass";
         numGateBox.className = "num-gate-box pass";
-        numGateBox.textContent = isEn() ? "✅ Gate 1 Passed! Spinning Multiplier..." : "✅ Lolos Gerbang 1! Memutar Pengganda...";
+        numGateBox.textContent = isEn() ? `✅ Gate ${nextGate} passed!` : `✅ Gate ${nextGate} ditembus!`;
+        setMessage(numMessage, isEn()
+            ? `Gate ${nextGate} passed! +$${prize} — pot is now $${numState.pot}.`
+            : `Gate ${nextGate} lolos! +$${prize} (total $${numState.pot}).`, "win");
+        if (GameAudio.gatePass) GameAudio.gatePass(); else GameAudio.win();
+        isPlaying = false;
+        numContinueBtn.disabled = false;
+        numEnoughBtn.disabled = false;
+        numRefresh();
+    }, 900);
+}
 
-        setTimeout(() => {
-            clearInterval(interval);
-            const picked = pickWeightedNumber();
-            numWheel.textContent = String(picked.num);
-            const winAmt = Math.round(bet * picked.mult);
-            if (!cheatUnlimitedMoney && !cheatUnlimitedDebt) balance += winAmt;
-
-            setMessage(numMessage, isEn()
-                ? `Number ${picked.num} (${picked.mult}x)! Won +$${winAmt}`
-                : `Angka ${picked.num} (${picked.mult}x)! Menang +$${winAmt}`, "win");
-            if (picked.num >= 4 || winAmt >= 50) unlockBadge("big_win");
-            checkLuckEasterEgg(picked.num === 5);
-            GameAudio.win();
-
-            isPlaying = false;
-            numPlayBtn.disabled = false;
-            updateBalanceUI();
-        }, 650);
-    }, 650);
+numPlayBtn.addEventListener("click", () => {
+    if (!isLoggedIn || isPlaying || isGamePaused() || numState.active) return;
+    const stake = clampBet(numBetInput.value, NUM_MIN_STAKE);
+    numBetInput.value = stake;
+    numWheel.textContent = "🚪";
+    numGateBox.textContent = "Gate 0";
+    if (!cheatUnlimitedMoney && !cheatUnlimitedDebt) balance -= stake;
+    numState.active = true;
+    numState.stake = stake;
+    numState.gate = 0;
+    numState.pot = stake; // pot awal = modal; hadiah tiap gate ditambahkan di atasnya
+    updateBalanceUI();
+    numAttemptGate();
 });
+
+numContinueBtn.addEventListener("click", () => {
+    if (!numState.active || isPlaying || isGamePaused()) return;
+    numAttemptGate();
+});
+
+numEnoughBtn.addEventListener("click", () => {
+    if (!numState.active || isPlaying || isGamePaused()) return;
+    const payout = numState.pot;
+    const profit = payout - numState.stake;
+    const gate = numState.gate;
+    if (!cheatUnlimitedMoney && !cheatUnlimitedDebt) balance += payout;
+    numWheel.className = "num-wheel cashed";
+    numGateBox.className = "num-gate-box pass";
+    numGateBox.textContent = isEn() ? `💰 Cashed out at Gate ${gate}` : `💰 Berhenti di Gate ${gate}`;
+    setMessage(numMessage, isEn()
+        ? `Enough! Took $${payout} (profit +$${profit}) after passing Gate ${gate}.`
+        : `Cukup! Ambil $${payout} (untung +$${profit}) di Gate ${gate}.`, "win");
+    if (GameAudio.cashOut) GameAudio.cashOut(); else GameAudio.win();
+    if (gate >= 4 || profit >= 300) unlockBadge("big_win");
+    checkLuckEasterEgg(gate >= 3);
+    numState.active = false;
+    numState.stake = 0; numState.gate = 0; numState.pot = 0;
+    numPlayBtn.disabled = false;
+    numRefresh();
+    updateBalanceUI();
+});
+numRefresh();
 
 // === INISIALISASI AWAL ===
 if (window.I18N) {

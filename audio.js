@@ -17,6 +17,13 @@ const GameAudio = (() => {
     const SFX_VOL_KEY = "sim_keluarga_sfx_vol_v1";
     const ENDING_META_KEY = "sim_keluarga_ending_songs_v1";
     // slot lagu ending kustom -> mood musik bawaan yang digantikan
+    // Lama adegan ending (detik). Lagu ending kustom dipotong/diulang agar pas dengan durasi ini
+    // lalu di-fade out di akhir adegan sehingga tidak berhenti mendadak.
+    const ENDING_SCENE_SEC = { good: 60, bad: 20, debt: 20 };
+    // Panjang adegan sebenarnya bisa berbeda (mis. pratinjau Admin = 36 dtk); diisi game sebelum ending diputar
+    const endingSceneOverride = {};
+    const sceneFor = (slot) => endingSceneOverride[slot] || ENDING_SCENE_SEC[slot] || 20;
+    const ENDING_FADE_SEC = 3;
     const ENDING_SLOTS = { good: "reunion", bad: "bad_ending", debt: "debt_ending" };
     const ENDING_MOOD_TO_SLOT = { reunion: "good", bad_ending: "bad", debt_ending: "debt" };
     // mood yang boleh memakai playlist sendiri (musik utama, lawan Debt Collector, catur)
@@ -153,6 +160,18 @@ const GameAudio = (() => {
         if (!isNaN(savedIdx) && savedIdx >= 0) customPlaylistIdx = savedIdx;
     } catch (_) {}
 
+    // Mode playlist: acak (shuffle) & ulangi 1 lagu (loop)
+    const PLAYLIST_SHUFFLE_KEY = "sim_keluarga_custom_playlist_shuffle_v1";
+    const PLAYLIST_LOOP_KEY = "sim_keluarga_custom_playlist_loop_v1";
+    let playlistShuffle = false;
+    let playlistLoopOne = false;
+    let shuffleBag = [];
+    let playHistory = [];
+    try {
+        playlistShuffle = localStorage.getItem(PLAYLIST_SHUFFLE_KEY) === "1";
+        playlistLoopOne = localStorage.getItem(PLAYLIST_LOOP_KEY) === "1";
+    } catch (_) {}
+
     function notifyTrack(info) {
         if (trackListener) trackListener(info);
     }
@@ -216,25 +235,28 @@ const GameAudio = (() => {
         el.volume = masterVolume;
         el.muted = muted;
 
+        // stop() mengosongkan src sehingga elemen lama memicu event "error" belakangan.
+        // Tanpa penanda ini, event itu dianggap lagu gagal dan mematikan/melompati playlist.
+        let stopped = false;
         el.addEventListener("error", () => {
-            if (sess !== session) return;
+            if (stopped || sess !== session) return;
             if (entry.file) missingFiles.add(entry.file);
             handlers.onFail();
         }, { once: true });
         el.addEventListener("playing", () => {
-            if (sess === session) notifyTrack({ title: entry.title, synth: false, isCustom: !!entry.isCustom });
+            if (!stopped && sess === session) notifyTrack({ title: entry.title, synth: false, isCustom: !!entry.isCustom });
         }, { once: true });
         el.addEventListener("ended", () => {
-            if (sess === session) handlers.onEnd();
+            if (!stopped && sess === session) handlers.onEnd();
         });
 
         if (!bgmPaused) {
             const attempt = el.play();
             if (attempt && attempt.catch) {
                 attempt.catch((err) => {
-                    if (sess !== session) return;
+                    if (stopped || sess !== session) return;
                     if (err && err.name === "NotAllowedError") {
-                        const retry = () => { if (sess === session && !bgmPaused) el.play().catch(() => {}); };
+                        const retry = () => { if (!stopped && sess === session && !bgmPaused) el.play().catch(() => {}); };
                         window.addEventListener("pointerdown", retry, { once: true });
                         window.addEventListener("keydown", retry, { once: true });
                     } else {
@@ -250,12 +272,13 @@ const GameAudio = (() => {
             el,
             isFile: true,
             stop() {
+                stopped = true;
                 el.pause();
                 el.removeAttribute("src");
                 try { el.load(); } catch (_) {}
             },
             pause() { el.pause(); },
-            resume() { el.play().catch(() => {}); },
+            resume() { if (!stopped) el.play().catch(() => {}); },
             setMuted(v) { el.muted = v; },
             setVol(v) { el.volume = v; }
         };
@@ -628,6 +651,32 @@ const GameAudio = (() => {
         }
     }
 
+    // Pilih lagu berikutnya: mode acak memakai "kantong" supaya semua lagu terputar dulu sebelum ada yang diulang
+    function pickShuffleIdx(fromIdx) {
+        const n = customPlaylist.length;
+        if (n <= 1) return 0;
+        shuffleBag = shuffleBag.filter(i => i < n && i !== fromIdx);
+        if (!shuffleBag.length) {
+            shuffleBag = [];
+            for (let i = 0; i < n; i++) if (i !== fromIdx) shuffleBag.push(i);
+            for (let i = shuffleBag.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [shuffleBag[i], shuffleBag[j]] = [shuffleBag[j], shuffleBag[i]];
+            }
+        }
+        return shuffleBag.pop();
+    }
+
+    function nextAutoIdx(fromIdx) {
+        const n = customPlaylist.length;
+        if (playlistShuffle) {
+            playHistory.push(fromIdx);
+            if (playHistory.length > 60) playHistory.shift();
+            return pickShuffleIdx(fromIdx);
+        }
+        return (fromIdx + 1) % n; // lagu terakhir -> kembali ke lagu pertama (playlist berputar terus)
+    }
+
     function playCustomPlaylist(idx, sess) {
         if (!customPlaylist.length) return false;
         const safeIdx = ((idx % customPlaylist.length) + customPlaylist.length) % customPlaylist.length;
@@ -639,21 +688,24 @@ const GameAudio = (() => {
             onEnd: () => {
                 if (sess !== session) return;
                 if (current) { try { current.stop(); } catch (_) {} current = null; }
-                const nextIdx = (safeIdx + 1) % customPlaylist.length;
+                // Loop 1 lagu: ulang lagu yang sama; selain itu lanjut ke lagu berikutnya (berputar)
+                const nextIdx = playlistLoopOne ? safeIdx : nextAutoIdx(safeIdx);
                 playCustomPlaylist(nextIdx, sess);
             },
             onFail: () => {
                 if (sess !== session) return;
                 if (current) { try { current.stop(); } catch (_) {} current = null; }
                 if (customPlaylist.length > 1) {
-                    const nextIdx = (safeIdx + 1) % customPlaylist.length;
-                    playCustomPlaylist(nextIdx, sess);
+                    playCustomPlaylist(nextAutoIdx(safeIdx), sess);
                 } else {
                     playEntry(currentMood || "chill", trackIdx[currentMood || "chill"] || 0, sess);
                 }
             }
         });
-        if (current) current.isCustomPl = true;
+        if (current) {
+            current.isCustomPl = true;
+            if (current.el) current.el.loop = playlistLoopOne; // loop mulus tanpa jeda
+        }
         return true;
     }
 
@@ -724,7 +776,8 @@ const GameAudio = (() => {
 
     function setPaused(val) {
         bgmPaused = !!val;
-        if (current) {
+        // Tombol jeda playlist hanya mengatur musik/playlist; lagu ending & pratinjau tidak ikut terjeda
+        if (current && !current.isEndingClip) {
             if (bgmPaused && current.pause) current.pause();
             else if (!bgmPaused && current.resume) current.resume();
         }
@@ -741,8 +794,27 @@ const GameAudio = (() => {
             enabled: customPlaylistEnabled,
             idx: customPlaylistIdx,
             paused: bgmPaused,
+            shuffle: playlistShuffle,
+            loopOne: playlistLoopOne,
             tracks: customPlaylist.map(t => ({ id: t.id, title: t.title }))
         };
+    }
+
+    function setPlaylistShuffle(val) {
+        playlistShuffle = !!val;
+        shuffleBag = [];
+        playHistory = [];
+        try { localStorage.setItem(PLAYLIST_SHUFFLE_KEY, playlistShuffle ? "1" : "0"); } catch (_) {}
+        notifyPlaylist();
+        return playlistShuffle;
+    }
+
+    function setPlaylistLoopOne(val) {
+        playlistLoopOne = !!val;
+        try { localStorage.setItem(PLAYLIST_LOOP_KEY, playlistLoopOne ? "1" : "0"); } catch (_) {}
+        if (current && current.isCustomPl && current.el) current.el.loop = playlistLoopOne;
+        notifyPlaylist();
+        return playlistLoopOne;
     }
 
     function setCustomPlaylistEnabled(val) {
@@ -777,12 +849,22 @@ const GameAudio = (() => {
 
     function nextPlaylistTrack() {
         if (!customPlaylist.length) return;
-        playPlaylistTrack(customPlaylistIdx + 1);
+        if (playlistShuffle) {
+            playHistory.push(customPlaylistIdx);
+            if (playHistory.length > 60) playHistory.shift();
+            playPlaylistTrack(pickShuffleIdx(customPlaylistIdx));
+        } else {
+            playPlaylistTrack(customPlaylistIdx + 1);
+        }
     }
 
     function prevPlaylistTrack() {
         if (!customPlaylist.length) return;
-        playPlaylistTrack(customPlaylistIdx - 1);
+        if (playlistShuffle && playHistory.length) {
+            playPlaylistTrack(playHistory.pop());
+        } else {
+            playPlaylistTrack(customPlaylistIdx - 1);
+        }
     }
 
     async function removePlaylistTrack(id) {
@@ -874,7 +956,12 @@ const GameAudio = (() => {
         const out = {};
         Object.keys(ENDING_SLOTS).forEach(slot => {
             const s = endingSongs[slot];
-            out[slot] = s ? { title: s.title, duration: s.duration, start: s.start, end: s.end, loop: s.loop } : null;
+            out[slot] = s ? {
+                title: s.title, duration: s.duration, start: s.start, end: s.end,
+                scene: ENDING_SCENE_SEC[slot],
+                // sisa lagu setelah titik mulai lebih pendek dari adegan -> lagu akan diulang
+                tooShort: s.duration > 0 && (s.duration - s.start) < ENDING_SCENE_SEC[slot] - 0.05
+            } : null;
         });
         out.previewing = previewingSlot;
         return out;
@@ -904,18 +991,15 @@ const GameAudio = (() => {
 
     function round1(n) { return Math.round(n * 10) / 10; }
 
-    function normalizeEnding(s) {
+    // Jendela lagu = [start, start + lama adegan]; "end" selalu mengikuti lama adegan.
+    function normalizeEnding(s, slot) {
         const dur = s.duration > 0 ? s.duration : 0;
         let start = Math.max(0, Number(s.start) || 0);
-        let end = Number(s.end) || 0;
-        if (dur > 0) {
-            if (start > dur - 0.5) start = Math.max(0, dur - 0.5);
-            if (end <= 0 || end > dur) end = dur;
-        }
-        if (end > 0 && end < start + 0.5) end = start + 0.5;
+        if (dur > 0 && start > dur - 0.5) start = Math.max(0, dur - 0.5);
         s.start = round1(start);
-        s.end = round1(end);
-        s.loop = !!s.loop;
+        const winEnd = s.start + (ENDING_SCENE_SEC[slot] || 20);
+        s.end = round1(dur > 0 ? Math.min(dur, winEnd) : winEnd);
+        s.loop = true;
         return s;
     }
 
@@ -939,9 +1023,9 @@ const GameAudio = (() => {
                     url: URL.createObjectURL(blob),
                     duration: m.duration || 0,
                     start: m.start || 0,
-                    end: m.end || 0,
-                    loop: m.loop !== undefined ? m.loop : true
-                });
+                    end: 0,
+                    loop: true
+                }, row.id);
             });
             notifyEndingSongs();
         } catch (_) {}
@@ -960,8 +1044,8 @@ const GameAudio = (() => {
         if (old && old.url) { try { URL.revokeObjectURL(old.url); } catch (_) {} }
         endingSongs[slot] = normalizeEnding({
             title: file.name.replace(/\.[^/.]+$/, ""),
-            url, duration, start: 0, end: duration, loop: true
-        });
+            url, duration, start: 0, end: 0, loop: true
+        }, slot);
         saveEndingMeta();
         try {
             const db = await openAudioDb();
@@ -983,9 +1067,7 @@ const GameAudio = (() => {
         const s = endingSongs[slot];
         if (!s) return;
         if (patch.start !== undefined) s.start = Number(patch.start) || 0;
-        if (patch.end !== undefined) s.end = Number(patch.end) || 0;
-        if (patch.loop !== undefined) s.loop = !!patch.loop;
-        normalizeEnding(s);
+        normalizeEnding(s, slot);
         saveEndingMeta();
         notifyEndingSongs();
     }
@@ -1009,39 +1091,54 @@ const GameAudio = (() => {
         notifyEndingSongs();
     }
 
-    // Memutar potongan lagu: dari detik `start` sampai detik `end` (opsional diulang)
-    function playClip(cfg, sess, handlers) {
+    // Memutar potongan lagu selama TEPAT satu adegan ending:
+    //  - mulai dari detik `start`
+    //  - kalau lagu lebih pendek dari adegan, bagian itu diulang sampai adegan selesai
+    //  - 3 detik terakhir adegan di-fade out, lalu berhenti (tidak terpotong mendadak)
+    function playClip(cfg, sess, handlers, sceneSecArg) {
         const el = new Audio(cfg.url);
         el.preload = "auto";
-        el.volume = masterVolume;
         el.muted = muted;
         const start = Math.max(0, cfg.start || 0);
-        const end = cfg.end > start ? cfg.end : 0;
+        const sceneSec = sceneSecArg || 20;
+        const winEnd = cfg.duration > 0 ? Math.min(cfg.duration, start + sceneSec) : (cfg.end > start ? cfg.end : 0);
+        let baseVol = masterVolume;
+        let elapsed = 0;
+        let lastTick = 0;
         let timer = null;
         let finished = false;
+        let stopped = false;
         let begun = false;
+
+        const applyVol = () => {
+            const left = sceneSec - elapsed;
+            const k = left >= ENDING_FADE_SEC ? 1 : Math.max(0, left / ENDING_FADE_SEC);
+            el.volume = Math.max(0, Math.min(1, baseVol * k));
+        };
+        applyVol();
 
         const clearTimer = () => { if (timer) { clearInterval(timer); timer = null; } };
         const seekStart = () => { try { el.currentTime = start; } catch (_) {} };
-        const restart = () => { seekStart(); if (!bgmPaused) el.play().catch(() => {}); };
+        const restart = () => { seekStart(); if (!stopped) el.play().catch(() => {}); };
         const done = () => {
-            if (finished) return;
+            if (finished || stopped) return;
             finished = true;
             clearTimer();
             el.pause();
             if (handlers.onEnd) handlers.onEnd();
         };
         const begin = () => {
-            if (begun) return;
+            if (begun || stopped) return;
             begun = true;
             seekStart();
-            if (bgmPaused) { notifyTrack({ title: cfg.title, synth: false, isCustom: true }); return; }
+            lastTick = performance.now();
+            // Jeda playlist TIDAK memengaruhi lagu ending / pratinjau: keduanya punya kontrol sendiri
             const attempt = el.play();
             if (attempt && attempt.catch) {
                 attempt.catch((err) => {
-                    if (sess !== session) return;
+                    if (stopped || sess !== session) return;
                     if (err && err.name === "NotAllowedError") {
-                        const retry = () => { if (sess === session && !bgmPaused) el.play().catch(() => {}); };
+                        const retry = () => { if (!stopped && sess === session) el.play().catch(() => {}); };
                         window.addEventListener("pointerdown", retry, { once: true });
                         window.addEventListener("keydown", retry, { once: true });
                     } else if (handlers.onFail) {
@@ -1052,24 +1149,28 @@ const GameAudio = (() => {
         };
 
         el.addEventListener("error", () => {
-            if (sess !== session || finished) return;
+            if (stopped || sess !== session || finished) return;
             clearTimer();
             if (handlers.onFail) handlers.onFail();
         }, { once: true });
         el.addEventListener("playing", () => {
-            if (sess === session) notifyTrack({ title: cfg.title, synth: false, isCustom: true });
+            if (!stopped && sess === session) notifyTrack({ title: cfg.title, synth: false, isCustom: true });
         }, { once: true });
         el.addEventListener("ended", () => {
-            if (sess !== session || finished) return;
-            if (cfg.loop) restart(); else done();
+            if (stopped || sess !== session || finished) return;
+            if (elapsed < sceneSec - 0.1) restart(); else done();
         });
 
         timer = setInterval(() => {
-            if (sess !== session) { clearTimer(); return; }
-            if (el.paused || !begun) return;
-            if (end && el.currentTime >= end) {
-                if (cfg.loop) restart(); else done();
-            }
+            if (stopped || sess !== session) { clearTimer(); return; }
+            const now = performance.now();
+            const dt = Math.max(0, Math.min(0.25, (now - lastTick) / 1000));
+            lastTick = now;
+            if (!begun || el.paused) return;
+            elapsed += dt;
+            applyVol();
+            if (elapsed >= sceneSec) { done(); return; }
+            if (winEnd && el.currentTime >= winEnd) restart(); // lagu lebih pendek dari adegan: ulang
         }, 40);
 
         if (el.readyState >= 1) begin();
@@ -1078,16 +1179,18 @@ const GameAudio = (() => {
         return {
             el,
             isFile: true,
+            isEndingClip: true,
             stop() {
+                stopped = true;
                 clearTimer();
                 el.pause();
                 el.removeAttribute("src");
                 try { el.load(); } catch (_) {}
             },
             pause() { el.pause(); },
-            resume() { if (begun) el.play().catch(() => {}); },
+            resume() { if (begun && !stopped) { lastTick = performance.now(); el.play().catch(() => {}); } },
             setMuted(v) { el.muted = v; },
-            setVol(v) { el.volume = v; }
+            setVol(v) { baseVol = v; applyVol(); }
         };
     }
 
@@ -1101,7 +1204,13 @@ const GameAudio = (() => {
                 if (current) { try { current.stop(); } catch (_) {} current = null; }
                 playEntry(mood, trackIdx[mood] || 0, sess);
             }
-        });
+        }, sceneFor(slot));
+    }
+
+    // Dipanggil game sebelum adegan ending dimulai agar lagu pas dengan lama adegan yang sebenarnya
+    function setEndingSceneLength(mood, sec) {
+        const slot = ENDING_MOOD_TO_SLOT[mood];
+        if (slot && sec > 0) endingSceneOverride[slot] = sec;
     }
 
     function previewEndingSong(slot, onDone) {
@@ -1121,7 +1230,7 @@ const GameAudio = (() => {
             notifyEndingSongs();
             if (onDone) onDone();
         };
-        current = playClip(cfg, sess, { onEnd: finish, onFail: finish });
+        current = playClip(cfg, sess, { onEnd: finish, onFail: finish }, ENDING_SCENE_SEC[slot]);
         notifyEndingSongs();
         return true;
     }
@@ -1177,6 +1286,25 @@ const GameAudio = (() => {
         return count;
     }
 
+    // SFX baru: Gerbang (game Number)
+    function gatePass() {
+        playTone(392, 0.09, "triangle", 0.09, 0);
+        playTone(523, 0.09, "triangle", 0.09, 0.08);
+        playTone(659, 0.16, "triangle", 0.1, 0.16);
+    }
+    function gateFail() {
+        playTone(220, 0.16, "sawtooth", 0.08, 0);
+        playTone(165, 0.2, "sawtooth", 0.08, 0.13);
+        playTone(110, 0.34, "square", 0.07, 0.28);
+    }
+    function cashOut() {
+        [784, 988, 1175, 1568].forEach((f, i) => playTone(f, 0.11, "square", 0.06, i * 0.07));
+        playTone(1568, 0.3, "triangle", 0.07, 0.3);
+    }
+    function toggleTick(on) {
+        playTone(on ? 880 : 520, 0.05, "triangle", 0.06, 0);
+    }
+
     function setSfxVolume(v) {
         const clamped = Math.max(0, Math.min(1, Number(v)));
         if (isNaN(clamped)) return;
@@ -1185,7 +1313,7 @@ const GameAudio = (() => {
     }
 
     return {
-        click, spinTick, win, lose, punch, knockDoor, thunder, chime,
+        click, spinTick, gatePass, gateFail, cashOut, toggleTick, win, lose, punch, knockDoor, thunder, chime,
         chessMove, chessCapture, chessCheck, pegHit,
         startMoodMusic, playFullTrack, stopBgm,
         loadCustomFiles,
@@ -1208,6 +1336,10 @@ const GameAudio = (() => {
         setVolume,
         getSfxVolume: () => sfxVolume,
         setSfxVolume,
+        setPlaylistShuffle,
+        setPlaylistLoopOne,
+        ENDING_SCENE_SEC,
+        setEndingSceneLength,
         getEndingSongs,
         setEndingSong,
         updateEndingSong,
